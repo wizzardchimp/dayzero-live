@@ -38,7 +38,7 @@ The home page shows **Lobby A** and **Lobby B**, each with a live status: 🟢 F
 
 1. **Priorities (2 minutes).** Players rank 💰 Money, 💾 Data and ⚙️ Maintain Services. The screen shows who is ready, never what they chose. **Show priority split** reveals the share who put each first. Press **Start Round 1**, or let the timer run out (`PRIORITY_TIMER` sets the default, in seconds). You are warned if some are still choosing; they can still choose after Round 1 starts.
 2. **Pick (2 minutes).** Players pick defences and press **Lock in**. They can change picks until then. When everyone has locked in, the attack starts after 5 seconds (`AUTO_END_MS`).
-3. **Attack.** The reel spins to the attack. No screen shows any result until it stops.
+3. **Attack.** A full-screen scan rolls round all nine attacks, slows down and locks on as the drum hits. No screen shows any result until it finishes.
 4. **Reveal.** The big screen shows how many blocked it and what stops it. Each phone shows its own result. **View players** shows ✓ or ✕ for each person.
 5. After Round 3, press **Show results** for places, awards and a round-by-round debrief. **Back to lobby** keeps everyone joined.
 
@@ -172,7 +172,7 @@ There are three rounds, so nobody sits a round out. A player can only run out of
 | Music (loop) | Big screen while players pick |
 | Ding | Everyone has locked in |
 | Two short tones | 15 seconds left on the big screen |
-| Drumroll | Big screen attack reel |
+| Drumroll | Big screen attack scan (locks on at the drum hit) |
 | Chime | Result revealed |
 | Fanfare | Final results |
 | Beeps and buzz | Phones: picking, and 15 and 5 seconds left if not locked in |
