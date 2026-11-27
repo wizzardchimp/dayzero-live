@@ -8,15 +8,24 @@ unavailable the game simply carries on.
 
 - **Sessions:** lobby, start and end time, number of players, rounds played, how it
   ended (`completed`, `ended-by-host`, `returned-to-lobby`, `host-left`,
-  `taken-over`, `idle-timeout`, `host-released`, `server-restart`), and whether the
-  priority timer ran out.
+  `taken-over`, `idle-timeout`, `host-released`, `server-restart`), whether the
+  priority timer ran out, and the rules version (`rulesVersion` in the backup
+  files, `rules_version` in the database). Version 1 is the original game: two
+  lives, MFA and Encryption each stopped one attack, and there were separate
+  Secure Passwords and Passkeys cards. Version 2 is three lives and the revised
+  cards: every card stops two attacks, Passkeys joined MFA, and Updates & Secure
+  Coding and DDoS & Web Protection replaced Secure Passwords and Passkeys. The
+  insights page judges each game by its own cards, measures each card only over
+  players who could pick it, and labels retired cards "(old card)".
 - **Players, numbered by final rank, never by name:** score, award, budget, breaches,
-  the round they were eliminated, priority order, defences picked, blocked or
-  breached per round, seconds to lock in each round, whether priorities were set
-  late, and how many times they disconnected.
+  the round they ran out of budget, priority order, defences picked, blocked or
+  breached per round, seconds taken to complete the picks each round (paused time
+  left out), whether priorities were set late, and how many times they
+  disconnected. Ranking puts players still standing first, so in version 2 games
+  the numbers are not simply score order.
 - **Rounds:** the attack, how many players faced it and how many blocked it.
-- **Events:** host claimed, away or back, lobby taken over or released, bad join
-  codes, late joins refused, server start and stop.
+- **Events:** host claimed, away or back, lobby taken over or released, game paused
+  or resumed, bad join codes, late joins refused, server start and stop.
 - **Server health:** uptime, memory, connected sockets and active lobbies every 5
   minutes (kept for 30 days).
 

@@ -182,9 +182,11 @@ function render() {
   // Plain-language notes
   const notes = [];
   if (k.sessions < 10) notes.push(`Small sample: ${k.sessions} session${k.sessions === 1 ? '' : 's'}. Treat the patterns below as early hints.`);
+  const older = d.rules ? d.rules.olderSessions : 0;
+  if (older) notes.push(`${older} of ${k.sessions} sessions used the original rules (two lives and the original cards), so elimination and block rates mix both. Each game is judged by the cards it used.`);
   const worstAtk = d.attacks.find(a => a.faced >= 5);
   if (worstAtk) notes.push(`${worstAtk.icon} ${worstAtk.name} was missed most: only ${worstAtk.blockedPct}% of players blocked it (${worstAtk.faced} faced).`);
-  const gap = d.defences.filter(x => x.relevantRounds >= 5 && x.coveredPct != null).sort((a, b) => a.coveredPct - b.coveredPct)[0];
+  const gap = d.defences.filter(x => !x.retired && x.relevantRounds >= 5 && x.coveredPct != null).sort((a, b) => a.coveredPct - b.coveredPct)[0];
   if (gap) notes.push(`${gap.icon} ${gap.name} was needed in ${gap.relevantRounds} player rounds but players had it only ${gap.coveredPct}% of the time.`);
   const topPri = d.priorities[0];
   if (topPri) notes.push(`${topPri.sharePct}% of players put ${topPri.name} first.`);

@@ -1,6 +1,6 @@
 // Turns the session log into the numbers shown on the hidden /insights page.
 
-const { EFFECTIVENESS, DEFENCES, ATTACKS, PRIORITY_MAP, PRIORITY_EMOJIS, PRIORITY_ORDER, DEFENCE_PRIORITIES } = require('./public/shared');
+const { DEFENCES, RETIRED_DEFENCES, ATTACKS, PRIORITY_MAP, PRIORITY_EMOJIS, PRIORITY_ORDER, DEFENCE_PRIORITIES, RULES_VERSION, countersFor } = require('./public/shared');
 
 const ACTIVE_BY_ROUND = [2, 4, 5]; // defences a player has in play in rounds 1, 2 and 3
 const pct = (n, d) => (d ? Math.round((n / d) * 100) : null);
@@ -18,6 +18,10 @@ function compute(logger, rangeDays) {
   const lastHealth = logger.query('SELECT * FROM health ORDER BY ts DESC LIMIT 1', [])[0] || null;
 
   const completed = sessions.filter(s => s.outcome === 'completed');
+  // Each session is judged by the rules it was played under
+  const rulesOf = {};
+  sessions.forEach(s => { rulesOf[s.id] = s.rules_version || 1; });
+  const olderRules = sessions.filter(s => (s.rules_version || 1) < RULES_VERSION).length;
   const sessionPlayers = {};
   players.forEach(p => { (sessionPlayers[p.session_id] = sessionPlayers[p.session_id] || []).push(p); });
 
@@ -42,27 +46,33 @@ function compute(logger, rangeDays) {
   // Defences: how often picked, and how often it was in play when it was needed
   const attackBySession = {};
   rounds.forEach(r => { (attackBySession[r.session_id] = attackBySession[r.session_id] || {})[r.round] = r.attack_id; });
+  // Older games may have had different cards, so each card is only measured over the
+  // players who could have picked it
+  const allCards = [...DEFENCES, ...RETIRED_DEFENCES.map(d => ({ ...d, retired: true }))];
   const dstat = {};
-  DEFENCES.forEach(d => { dstat[d.id] = { picked: 0, relevant: 0, covered: 0 }; });
+  allCards.forEach(d => { dstat[d.id] = { offered: 0, picked: 0, relevant: 0, covered: 0 }; });
   players.forEach(p => {
     const defs = JSON.parse(p.defences || '[]');
     const results = JSON.parse(p.round_results || '[]');
-    defs.forEach(d => { if (dstat[d]) dstat[d].picked++; });
+    const cards = countersFor(rulesOf[p.session_id]);
+    Object.keys(cards).forEach(id => { if (dstat[id]) dstat[id].offered++; });
+    defs.forEach(d => { if (cards[d] && dstat[d]) dstat[d].picked++; });
     results.forEach((_, r) => {
       const attack = (attackBySession[p.session_id] || {})[r + 1];
       if (!attack) return;
       const active = defs.slice(0, ACTIVE_BY_ROUND[r] || 5);
-      DEFENCES.forEach(d => {
-        if ((EFFECTIVENESS[d.id] || []).includes(attack)) {
-          dstat[d.id].relevant++;
-          if (active.includes(d.id)) dstat[d.id].covered++;
+      Object.entries(cards).forEach(([id, stops]) => {
+        if (dstat[id] && stops.includes(attack)) {
+          dstat[id].relevant++;
+          if (active.includes(id)) dstat[id].covered++;
         }
       });
     });
   });
-  const defences = DEFENCES.map(d => ({
-    id: d.id, name: d.name, icon: d.icon,
-    pickedPct: pct(dstat[d.id].picked, players.length),
+  // A retired card only appears if the period includes games that offered it
+  const defences = allCards.filter(d => !d.retired || dstat[d.id].offered).map(d => ({
+    id: d.id, name: d.retired ? d.name + ' (old card)' : d.name, icon: d.icon, retired: !!d.retired,
+    pickedPct: pct(dstat[d.id].picked, dstat[d.id].offered),
     relevantRounds: dstat[d.id].relevant,
     coveredPct: pct(dstat[d.id].covered, dstat[d.id].relevant),
   })).sort((a, b) => (b.pickedPct || 0) - (a.pickedPct || 0));
@@ -77,7 +87,7 @@ function compute(logger, rangeDays) {
       name, icon: PRIORITY_EMOJIS[name],
       attacks: attackIds.map(id => (ATTACKS.find(a => a.id === id) || {}).name || id),
       faced: f, blockedPct: pct(b, f),
-      defences: defences.filter(d => DEFENCE_PRIORITIES[d.id].includes(name)).map(d => ({
+      defences: defences.filter(d => !d.retired && DEFENCE_PRIORITIES[d.id].includes(name)).map(d => ({
         id: d.id, name: d.name, icon: d.icon, pickedPct: d.pickedPct,
         also: DEFENCE_PRIORITIES[d.id].filter(x => x !== name).map(x => PRIORITY_EMOJIS[x]).join(' '),
       })),
@@ -128,6 +138,7 @@ function compute(logger, rangeDays) {
   return {
     generatedAt: Date.now(),
     rangeDays: rangeDays || null,
+    rules: { current: RULES_VERSION, olderSessions: olderRules },
     kpis,
     sessions: sessions.slice(0, 200).map(s => ({
       id: s.id.slice(0, 8), lobby: s.lobby, startedAt: s.started_at, durationSec: s.duration_sec,

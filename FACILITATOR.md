@@ -1,7 +1,11 @@
 # Day Zero Live — Facilitator Guide
 
-> **Cyber Defence Multiplayer Game**
-> Run on a big screen with players on phones
+> **Cyber defence multiplayer game**
+> A big screen for the room, phones for the players.
+> This guide includes the answer key: don't show it on the big screen during a game.
+
+The web version (`/facilitator.html`) builds its tables from the game's own data.
+If you change rules in `public/shared.js`, update the tables below to match.
 
 ---
 
@@ -11,201 +15,168 @@ The home page shows **Lobby A** and **Lobby B**, each with a live status: 🟢 F
 
 - Pick a **Free** lobby to host it. A busy lobby is locked so you can't interrupt a running game.
 - If your laptop drops off or you refresh, you have **5 minutes** to come back and keep the game going (same browser tab). After that the lobby is freed.
-- **← Lobbies** (top left of the dashboard) leaves and frees your lobby.
+- **⋯ → Leave this lobby** ends the session and frees the lobby.
 - "Take over" only appears once a lobby's host has been disconnected for 30 seconds (`TAKEOVER_AFTER_MS`). A lobby whose host is connected cannot be taken over, and a player's phone can never host.
-- New players can join until Round 1 starts; after that only existing players can reconnect. Priorities are final once submitted.
-- There is no facilitator PIN: whoever opens a free lobby's dashboard becomes its host, and player phones still cannot start, reset or flush a game. Don't share the dashboard link with players.
+- New players can join **until the first attack** (in the lobby, during priorities and while Round 1 is being picked). After that only existing players can reconnect.
+- There is no facilitator PIN: whoever opens a free lobby's dashboard becomes its host. Player phones still cannot start, pause, reset or flush a game. Don't share the dashboard link with players. On phones, the home page puts joining first and checks before opening a dashboard.
 - `LOBBIES=A,B,C` adds more lobbies; `HOST_GRACE_MS` changes the 5-minute window.
 
 ---
 
 ## 1. Setup
 
-1. Open the home page on the big screen projector/laptop and choose a free lobby. Player phones cannot start, reset, or flush the game.
-2. The dashboard opens already unlocked for that lobby
-3. A QR code and session code appear — players scan to join on their phones
-4. Wait for all players to join (they appear as cards on the dashboard)
-5. Click **Start Game** when ready
+1. On the big screen, open the home page and choose a free lobby.
+2. Click once, or press a key, so the browser will play sound.
+3. The lobby shows a large QR code and a 3-digit code. Players scan it, or go to the site and enter the code. Names appear beside it.
+4. Press **Start game**. Latecomers can still join until the first attack.
 
-> Each player starts with **£200,000 ICO Budget**. Each breach incurs a **£100,000 fine**. Go to £0 = **eliminated**.
-
----
-
-## 2. Game Flow (per round)
-
-1. **Priority Phase** — Players rank 3 priorities (Money, Data, Maintain Services) against a **2 minute timer** shown on the dashboard and every phone. Round 1 starts automatically when it ends, or sooner if you press Start Round 1. Use − / + to adjust the time (`PRIORITY_TIMER` sets the default, in seconds). A player who hasn't chosen yet can still do it once Round 1 starts, and is then taken straight to the instructions before picking defences.
-2. **Selecting Phase** — 120s timer. Players pick defences to deploy this round. Defences carry over.
-3. **Spinning** — Wheel spins for about 5.5s (drumroll is ~6.5s). One attack is revealed, pre-drawn so each round is from a different priority bucket.
-4. **Reveal** — Each player sees if they blocked or were breached. ICO fine of £100,000 imposed on breach.
-5. Repeat for 3 rounds. Game over → winner announced.
+> Everyone starts with a **£300,000 ICO budget**: three lives. Each breach is a **£100,000 fine**.
 
 ---
 
-## 3. Round Structure & Logic
+## 2. Game flow
 
-| Phase | What Happens | Player Action | Key Rules |
-|-------|-------------|---------------|-----------|
-| **Priority** | Players rank 3 priorities: 💰 Money, 💾 Data, ⚙️ Maintain Services | Tap each item in order, then confirm | 75% of score. 2 minute timer; final once submitted. Each priority covers 3 attacks. |
-| **Select R1** | Choose **2 defences** to deploy | Tap cards to select | Carry over — all 2 carry into Round 2 |
-| **Select R2** | Choose **2 more defences** (2 carried from R1 = 4 active) | Tap cards to select | Carry over — all 4 carry into Round 3 |
-| **Select R3** | Choose **1 more defence** (4 carried = 5 active) | Tap cards to select | Final round. Eliminated players see red screen. |
-| **Attack** | One attack pre-drawn from each priority bucket, then shuffled | Watch the spin | One attack per round. Not repeated within a game. |
-| **Result** | Compare active defences vs attack. If a defence counters the attack → blocked. | See blocked/breached result | Blocked = no damage. Breached = -£100k and Eliminated at £0 |
+1. **Priorities (2 minutes).** Players rank 💰 Money, 💾 Data and ⚙️ Maintain Services. The screen shows who is ready, never what they chose. **Show priority split** reveals the share who put each first. Press **Start Round 1**, or let the timer run out (`PRIORITY_TIMER` sets the default, in seconds). You are warned if some are still choosing; they can still choose after Round 1 starts.
+2. **Pick (2 minutes).** Players pick defences and press **Lock in**. They can change picks until then. When everyone has locked in, the attack starts after 5 seconds (`AUTO_END_MS`).
+3. **Attack.** The reel spins to the attack. No screen shows any result until it stops.
+4. **Reveal.** The big screen shows how many blocked it and what stops it. Each phone shows its own result. **View players** shows ✓ or ✕ for each person.
+5. After Round 3, press **Show results** for places, awards and a round-by-round debrief. **Back to lobby** keeps everyone joined.
 
 ---
 
-## 4. Defence → Attack Effectiveness
+## 3. Running the room
+
+| Key or button | What it does |
+|---------------|--------------|
+| `→` `Space` `Page Down` (presentation clicker) | The main button: start the game, start Round 1, end a round (asks first if anyone hasn't locked in), start the next round, show results. It never leaves the final results. |
+| `←` `Page Up` | Switch between the attack and the players' results. In a confirmation box, back cancels and next confirms. |
+| `P` or **Pause** | Stops the clock and freezes picks. Paused time never counts against speed. |
+| **−30s / +30s** | Changes the time left. |
+| `M` or 🔊 | Mute (remembered on that computer). |
+| `F` | Full screen. |
+| **⋯** menu | Show the QR code, open this guide (lobby and results only), back to the lobby keeping players, leave the lobby, end the session. |
+| Click a name twice (or its ✕ twice) | Removes that player. The first click covers the name with "Click again to remove", so it leaves the screen at once; it cancels itself after 4 seconds. Works in the lobby and during rounds, not on the final results. Their phone says they were removed. They can rejoin only before the first attack. |
+
+**Phones** stay awake while playing. If a phone loses signal it shows "Reconnecting…" and rejoins by itself. A dropped phone is waited for 30 seconds (`AWAY_GRACE_MS`), then stops holding up the round.
+
+---
+
+## 4. Rounds
+
+| Stage | What happens | Player action | Rules |
+|-------|--------------|---------------|-------|
+| **Priorities** | Rank Money, Data, Maintain Services. The phone lists each one's attacks. | Tap in order, **Save priorities** | 75% of score. Final once saved. |
+| **Round 1** | Choose **2 defences** | Pick, then **Lock in** | Defences stay in place. |
+| **Round 2** | Choose **2 more** (4 in place) | Pick, then **Lock in** | As above. |
+| **Round 3** | Choose **1 more** (5 in place) | Pick, then **Lock in** | Final round. |
+| **Attack** | One attack from each priority group, in a random order | Watch the big screen | No attack repeats in a game. |
+| **Result** | Blocked if any defence in place stops the attack | See the result and what stops it | Blocked: no cost. Breached: −£100,000. |
+
+---
+
+## 5. Answer key
 
 | Defence | Protects | 🎣 Phish | 🦠 Mal | 🔒 Ransom | 🌊 DDoS | 💉 SQL | ⚡ 0-Day | 🏢 Insider | 📤 Exfil | 🎭 Social |
-|---------|----------|---------|--------|----------|---------|--------|---------|-----------|---------|----------|
-| 🛡️ Firewall | 💾 ⚙️ | ✅ | — | — | ✅ | — | — | — | — | — |
-| 💻 Endpoint | 💰 ⚙️ | — | ✅ | ✅ | — | — | — | — | — | — |
-| 🔐 MFA | 💰 | — | — | — | — | — | — | — | — | ✅ |
-| 🔒 Encryption | 💰 | — | — | ✅ | — | — | — | — | — | — |
-| 🔀 Segmentation | 💰 💾 | — | — | — | — | ✅ | — | ✅ | — | — |
-| 💾 Backup | 💰 ⚙️ | — | — | ✅ | ✅ | — | — | — | — | — |
-| 👁️ Threat Det. | 💾 ⚙️ | ✅ | — | — | — | — | ✅ | — | — | — |
-| 🔑 Passwords | 💰 💾 | — | — | — | — | ✅ | — | — | — | ✅ |
-| 📚 Training | 💰 ⚙️ | — | ✅ | — | — | — | — | — | — | ✅ |
-| 📊 Monitoring | 💾 ⚙️ | — | — | — | — | — | ✅ | — | ✅ | — |
-| 🔑 Passkeys | 💰 💾 | ✅ | — | — | — | — | — | — | — | ✅ |
+|---------|----------|---|---|---|---|---|---|---|---|---|
+| 🛡️ Firewall | ⚙️ | — | ✅ | — | ✅ | — | — | — | — | — |
+| 💻 Endpoint Protection | 💰 ⚙️ | — | ✅ | ✅ | — | — | — | — | — | — |
+| 🔐 MFA & Passkeys | 💰 💾 | ✅ | — | — | — | — | — | — | — | ✅ |
+| 🔒 Encryption | 💾 | — | — | — | — | ✅ | — | — | ✅ | — |
+| 🔀 Network Segmentation | 💰 ⚙️ | — | — | ✅ | — | — | ✅ | — | — | — |
+| 🗄️ Backup & Recovery | 💰 | — | — | ✅ | — | — | — | ✅ | — | — |
+| 👁️ Threat Detection | 💰 ⚙️ | — | — | — | — | — | ✅ | ✅ | — | — |
+| 🛠️ Updates & Secure Coding | 💾 ⚙️ | — | ✅ | — | — | ✅ | — | — | — | — |
+| 📚 Security Training | 💰 💾 | ✅ | — | — | — | — | — | — | — | ✅ |
+| 📊 Continuous Monitoring | 💾 ⚙️ | — | — | — | — | — | ✅ | — | ✅ | — |
+| 🌐 DDoS & Web Protection | 💾 ⚙️ | — | — | — | ✅ | ✅ | — | — | — | — |
 | 📋 Policy & Procedure | 💰 💾 | — | — | — | — | — | — | ✅ | ✅ | — |
 
-> Each defence counters **2 attacks**. Each attack is countered by **2–4 defences**. Social Engineering has the most counters (4).
+> Each defence stops **2 attacks**. Each attack can be stopped by **2–3 defences**: Phishing, DDoS and Social Engineering have 2, the rest 3.
 
 ---
 
-## 5. Priority → Attack Buckets
+## 6. Priorities
 
-| Priority | Covers These Attacks |
-|----------|---------------------|
-| 💰 **Money** | Ransomware, Insider Threat, Social Engineering |
-| 💾 **Data** | Phishing, SQL Injection, Data Exfiltration |
-| ⚙️ **Maintain Services** | Malware, DDoS, Zero-Day Exploit |
+| Priority | Its attacks | Defences that protect it |
+|----------|-------------|--------------------------|
+| 💰 **Money** | Ransomware, Insider Threat, Social Engineering | 7: Endpoint Protection, MFA & Passkeys, Network Segmentation, Backup, Threat Detection, Security Training, Policy |
+| 💾 **Data** | Phishing, SQL Injection, Data Exfiltration | 7: MFA & Passkeys, Encryption, Updates & Coding, Security Training, Continuous Monitoring, DDoS & Web, Policy |
+| ⚙️ **Maintain Services** | Malware, DDoS, Zero-Day Exploit | 7: Firewall, Endpoint Protection, Network Segmentation, Threat Detection, Updates & Coding, Continuous Monitoring, DDoS & Web |
 
-### Defences by priority
+| Covers | Defences |
+|--------|----------|
+| 💰 + ⚙️ | Endpoint Protection, Network Segmentation, Threat Detection |
+| 💰 + 💾 | MFA & Passkeys, Security Training, Policy & Procedure |
+| 💾 + ⚙️ | Updates & Secure Coding, Continuous Monitoring, DDoS & Web Protection |
+| ⚙️ | Firewall |
+| 💾 | Encryption |
+| 💰 | Backup & Recovery |
 
-Each defence counters two attacks, and those two usually sit in different priority buckets, so most defences protect **two** priorities. Every defence card on the phone shows three evenly spaced tags (Money, Data, Services). Tags the defence protects are lit and the rest are faded; the player's own ranking sets the colour: solid blue for their 1st priority, outlined blue for 2nd, grey for 3rd. A banner above the cards names their first priority and how many defences protect it.
+**In play**
 
-**Telling the look-alikes apart.** Three defences sound alike to non-technical players, so the phone describes them by where they work: **Endpoint Protection** is antivirus *on the device* (laptops and phones); **Threat Detection** is an *alarm for the whole network* that spots an attack already under way; **Continuous Monitoring** is *CCTV for your data*, recording activity and noticing information leaving. If a table asks which is which, those three phrases are the answer.
+- **The priorities are evenly matched:** 7 defences protect each one.
+- **MFA & Passkeys and Security Training stop exactly the same attacks** (Phishing and Social Engineering): one is technology, one is people. Choosing both wastes a pick, which makes a good debrief point.
+- **Firewall, Encryption and Backup & Recovery** protect only one priority each.
+- **On the phone**, each card has three tags (Money, Data, Services): lit if protected, faded if not; solid blue for the player's 1st priority, outlined blue for their 2nd. Cards protecting the 1st priority are listed first, and a bar at the bottom shows which priorities their picks cover.
+- **Telling the look-alikes apart:** Endpoint Protection is antivirus *on the device*; Threat Detection is an *alarm for the whole network* that spots unusual activity, from a new attack or someone inside; Continuous Monitoring is *CCTV for your data*, noticing information leaving.
 
-| Priority | Defences that protect it | Count |
-|----------|--------------------------|-------|
-| 💰 **Money** | Endpoint Protection, Encryption, Backup & Recovery, Network Segmentation, Policy & Procedure, Multi-Factor Auth, Secure Passwords, Security Training, Passkeys | 9 |
-| 💾 **Data** | Firewall, Threat Detection, Passkeys, Network Segmentation, Secure Passwords, Continuous Monitoring, Policy & Procedure | 7 |
-| ⚙️ **Maintain Services** | Endpoint Protection, Security Training, Firewall, Backup & Recovery, Threat Detection, Continuous Monitoring | 6 |
+**Debrief prompts**
 
-| Spans | Defences | What they counter |
-|-------|----------|-------------------|
-| 💰 + 💾 | Network Segmentation | Insider Threat, SQL Injection |
-| | Secure Passwords | Social Engineering, SQL Injection |
-| | Passkeys | Social Engineering, Phishing |
-| | Policy & Procedure | Insider Threat, Data Exfiltration |
-| 💰 + ⚙️ | Endpoint Protection | Ransomware, Malware |
-| | Backup & Recovery | Ransomware, DDoS |
-| | Security Training | Social Engineering, Malware |
-| 💾 + ⚙️ | Firewall | Phishing, DDoS |
-| | Threat Detection | Phishing, Zero-Day |
-| | Continuous Monitoring | Data Exfiltration, Zero-Day |
-| 💰 only | Multi-Factor Auth | Social Engineering |
-| | Encryption | Ransomware |
+- Which priority did you put first, and which of your defences protected it?
+- Which attack caught most of the room out? What would your organisation do about it?
+- Did anyone spend two picks on defences that do the same job? What would you swap?
+- An email from the "boss" asks for gift cards, with no link or password. What stops that? (Checking the request another way: a phone call, or in person.)
 
-**What this means in play**
+**If someone challenges a matchup.** The game gives each card exactly two attacks, so a few are simplified. Say so, and use it in the debrief.
 
-- **Dual-purpose defences are the strongest picks.** Ten of the twelve defences cover two attacks in two different priorities. MFA and Encryption cover one attack each, so they are the weakest picks.
-- **Maintain Services is the hardest priority.** It has the fewest defences (6), and each of its attacks (Malware, DDoS, Zero-Day) is countered by only 2 defences. Money has 9 defences and Social Engineering alone has 4.
-- **Money + Data pair up well.** Network Segmentation, Secure Passwords, Passkeys and Policy & Procedure protect both, so a player who ranks those two first can cover most of both with four picks.
-- **Debrief prompt:** ask players which priority they ranked first, then which of their defences protected it. Players who picked only single-priority cover usually find they left the other two exposed.
+| Matchup | What to say |
+|---------|-------------|
+| Firewall stops DDoS | Only small floods. Large ones need defences upstream (your internet provider or a content delivery network): that's the DDoS & Web Protection card. |
+| Encryption stops SQL injection | Only if the sensitive data inside the database is itself encrypted (and passwords hashed). The main fix is secure coding. |
+| Threat Detection stops insider threat | It catches insiders by spotting unusual activity, such as mass deletion. |
+| Security Training stops phishing | It helps, but nobody spots every phishing email. NCSC says training is often over-emphasised: technical measures such as MFA matter too. |
+| Why doesn't Policy stop social engineering? | A "we never ask for your password" rule certainly helps. Cards are kept to two attacks each so that every priority is equally protected. |
+| Why doesn't Encryption stop ransomware? | Attackers can simply encrypt your files again. Backups, updates and segmentation are what help. |
 
-### Scoring Formula
-
-| Component | Weight | How It Works |
-|-----------|--------|--------------|
-| Priority Match | **75%** | Rank 1 = 3pts, Rank 2 = 2pts, Rank 3 = 1pt per matching attack |
-| Speed | **25%** | Faster defence selection under the round timer = more points. A round with no completed selection scores 0 for speed. Priority time is not scored. |
-| ICO Budget | ~~0%~~ | Removed — ICO Budget is now an elimination mechanic only |
-
-**Awards:** Gold (≥78) · Silver (≥58) · Bronze (<58)
-**Tiebreaker:** Fewest breaches.
+Further reading: [NCSC: malware and ransomware](https://www.ncsc.gov.uk/guidance/mitigating-malware-and-ransomware-attacks) · [NCSC: phishing](https://www.ncsc.gov.uk/guidance/phishing) · [NCSC: denial of service](https://www.ncsc.gov.uk/guidance/dos-upstream-defences) · [OWASP: SQL injection](https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html)
 
 ---
 
-## 6. ICO Budget & Elimination
+## 7. Score, places and awards
 
-| Starting ICO Budget | Fine per Breach | After 1 Breach | After 2 Breaches | Effect |
-|----------------|-----------------|----------------|-------------------|--------|
-| **£200,000** | £100,000 | £100,000 — still playing | **£0 — Eliminated** | Player sees red screen, cannot select in Round 3 |
+| Part | Weight | How it works |
+|------|--------|--------------|
+| Protecting priorities | **75%** | Attacks blocked, counted ×3 for your 1st priority, ×2 for your 2nd, ×1 for your 3rd, as a share of the most you could have scored. No priorities set means 0. |
+| Speed | **25%** | How quickly your picks are complete each round, against the round length. Paused time is ignored. An unfinished round counts as the slowest. Priority time isn't scored. |
+| ICO budget | — | Not scored. It decides who is still standing. |
 
----
-
-## Design Reference
-
-### Brand Colours
-
-| Token | Hex | Usage |
-|-------|-----|-------|
-| `--accent` | `#2563eb` | Primary buttons, active states, bullet numbers |
-| `--accent2` | `#e11d48` | Secondary accent, session code badge |
-| `--accent-light` | `#1e3a5f` | Session code background, info-side bg |
-| `--green` | `#059669` | Blocked result, success states |
-| `--green-light` | `#064e3b` | Blocked badge background |
-| `--red` | `#dc2626` | Breached result, eliminated screen, bankrupt |
-| `--yellow` | `#f59e0b` | Timer warning (<15s) |
-| `--text` | `#e2e8f0` | Primary text (light mode on dark) |
-| `--text2` | `#94a3b8` | Secondary text, descriptions |
-| `--text3` | `#64748b` | Tertiary text, labels |
-| `--bg` | `#0f1117` | Page background |
-| `--card` | `#1a1d28` | Card backgrounds, sections |
-| `--border` | `#2d3142` | Borders, dividers |
-
-### Typography
-
-| Element | Font | Size | Weight |
-|---------|----------|------|------|--------|
-| Body | system-ui, -apple-system, Segoe UI, Roboto, sans-serif | 13–14px | 400 |
-| Dashboard title | Same | 28–36px | 900 |
-| Card name | Same | 16–18px | 700 |
-| Card stat value | Same | 20–24px | 800 |
-| Stat label | Same | 11–12px | 500 |
-| Button | Same | 14–16px | 700 |
-| Eliminated title | Same | 36px | 900, letter-spacing 4px, uppercase |
-
-### Key Layout Values
-
-| Element | Property | Value |
-|---------|----------|----------|-------|
-| Card border-radius | `border-radius` | 12px |
-| Button border-radius | `border-radius` | 8px |
-| Badge border-radius | `border-radius` | 6px |
-| Overlay transition | `transition` | 0.3s ease |
-| Card grid min-width | `--card-min` | 300px (auto-scales to 145px for 12+ players) |
-| Ranking table font | `font-size` | 14px, monospace for numbers |
-| Budget bar height | `height` | 8px |
-
-### Overlay Z-Index Stack
-
-| Overlay | z-index |
-|---------|----------|---------|
-| Name entry | 100 |
-| Priority | 90 |
-| Waiting | 80 |
-| Wheel spin | 70 |
-| Zoom reveal | 65 |
-| Result | 60 |
-| Eliminated | 200 |
-| Game over | 100 |
-
-### Audio (Web Audio API)
-
-| Sound | Trigger |
-|-------|---------|
-| Click | Defence selection on the phone |
-| Beep | Phone timer at 15s and 5s |
-| Drumroll | Dashboard wheel spin |
-| Reveal chime | Dashboard attack reveal |
-| Win fanfare | Dashboard game over |
-| Music (loop) | Dashboard during selection |
+**Places:** players still standing first, then highest score, fewest breaches, quickest picks.
+**Awards** go by score, not place: Gold (78 and over), Silver (58 and over), otherwise Bronze.
 
 ---
 
-*Generated from `shared.js` — the single source of truth for all game data.*
+## 8. ICO budget: three lives
+
+| Start | After 1 breach | After 2 breaches | After 3 breaches |
+|-------|----------------|------------------|------------------|
+| **£300,000** | £200,000 | £100,000 | **£0: out of budget** |
+
+There are three rounds, so nobody sits a round out. A player can only run out of budget on the final attack.
+
+---
+
+## Sound
+
+| Sound | When |
+|-------|------|
+| Music (loop) | Big screen while players pick |
+| Ding | Everyone has locked in |
+| Two short tones | 15 seconds left on the big screen |
+| Drumroll | Big screen attack reel |
+| Chime | Result revealed |
+| Fanfare | Final results |
+| Beeps and buzz | Phones: picking, and 15 and 5 seconds left if not locked in |
+
+Colours and layout live in the style block at the top of each page in `public/`.
+
+*Game data comes from `public/shared.js`.*

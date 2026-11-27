@@ -3,217 +3,223 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
   <title>Day Zero Live — Facilitator Guide</title>
   <style>
     *{margin:0;padding:0;box-sizing:border-box}
-    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0f1117;color:#e2e8f0;padding:32px;line-height:1.5;font-size:13px}
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0f1117;color:#e2e8f0;padding:32px;line-height:1.55;font-size:14px}
     h1{font-size:24px;text-align:center;margin-bottom:4px}
-    .subtitle{text-align:center;color:#94a3b8;margin-bottom:24px;font-size:13px}
+    .subtitle{text-align:center;color:#94a3b8;margin-bottom:8px}
+    .warn{max-width:760px;margin:0 auto 22px;text-align:center;background:#78350f;color:#fde68a;border-radius:8px;padding:8px 14px;font-weight:700}
     .cols{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px}
-    .section{background:#1a1d28;border:1px solid #2d3142;border-radius:10px;padding:16px 18px}
-    .section h2{font-size:15px;margin-bottom:10px;color:#60a5fa;border-bottom:1px solid #2d3142;padding-bottom:6px}
-    .section h3{font-size:13px;margin:10px 0 6px;color:#c084fc}
+    @media(max-width:900px){.cols{grid-template-columns:1fr}body{padding:16px}}
+    .section{background:#1a1d28;border:1px solid #2d3142;border-radius:10px;padding:16px 18px;min-width:0;overflow-x:auto}
+    .section h2{font-size:16px;margin-bottom:10px;color:#60a5fa;border-bottom:1px solid #2d3142;padding-bottom:6px}
+    .section h3{font-size:14px;margin:14px 0 6px;color:#c084fc}
+    .section p{margin:6px 0}
     .full{grid-column:1/-1}
-    table{width:100%;border-collapse:collapse;font-size:12px}
+    table{width:100%;border-collapse:collapse;font-size:13px}
     th{text-align:left;padding:6px 8px;background:#252836;color:#94a3b8;font-weight:600;border-bottom:1px solid #2d3142}
-    td{padding:5px 8px;border-bottom:1px solid #1e2030}
+    td{padding:5px 8px;border-bottom:1px solid #1e2030;vertical-align:top}
     tr:hover td{background:#252836}
-    .tag{display:inline-block;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700;margin:1px}
+    .tag{display:inline-block;padding:1px 6px;border-radius:4px;font-size:12px;font-weight:700;margin:1px}
     .tag-block{background:#064e3b;color:#6ee7b7}
     .tag-hit{background:#7f1d1d;color:#fca5a5}
-    .tag-carry{background:#1e3a5f;color:#93c5fd}
     .tag-budget{background:#78350f;color:#fcd34d}
     .tag-score{background:#581c87;color:#d8b4fe}
-    .tag-elim{background:#991b1b;color:#fff}
-    ul{padding-left:16px;margin:4px 0}
-    li{margin-bottom:3px}
-    .steps{counter-reset:step}
-    .steps li{list-style:none;counter-increment:step;padding-left:24px;position:relative;margin-bottom:6px}
-    .steps li::before{content:counter(step);position:absolute;left:0;top:0;width:20px;height:20px;border-radius:50%;background:#2563eb;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:11px}
-    .matrix td{text-align:center;font-size:11px;padding:3px 2px}
+    ul{padding-left:18px;margin:6px 0}
+    li{margin-bottom:4px}
+    .steps{counter-reset:step;padding-left:0}
+    .steps li{list-style:none;counter-increment:step;padding-left:28px;position:relative;margin-bottom:7px}
+    .steps li::before{content:counter(step);position:absolute;left:0;top:1px;width:20px;height:20px;border-radius:50%;background:#2563eb;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px}
+    .matrix th,.matrix td{text-align:center;padding:4px 3px;font-size:12px}
+    .matrix td:first-child{text-align:left;white-space:nowrap}
     .matrix .yes{background:#064e3b;color:#6ee7b7;font-weight:700}
     .matrix .no{color:#4b5563}
-    .note{background:#1e3a5f;border-left:3px solid #60a5fa;padding:8px 12px;border-radius:0 6px 6px 0;margin-top:10px;font-size:12px;color:#93c5fd}
-    @media print{body{background:#fff;color:#111;padding:16px;font-size:11px}.section{border:1px solid #ccc;background:#f9fafb}th{background:#e5e7eb}td{border-bottom:1px solid #ddd}.matrix .yes{background:#d1fae5;color:#065f46}.matrix .no{color:#9ca3af}.tag-block{background:#d1fae5;color:#065f46}.tag-hit{background:#fee2e2;color:#991b1b}.tag-carry{background:#dbeafe;color:#1e40af}.tag-budget{background:#fef3c7;color:#92400e}.tag-score{background:#ede9fe;color:#5b21b6}.tag-elim{background:#fecaca;color:#991b1b}h1{color:#111}.subtitle{color:#555}h2{color:#2563eb;border-color:#d1d5db}th{color:#555;background:#e5e7eb}}
+    .section a{color:#93c5fd}
+    .note{background:#1e3a5f;border-left:3px solid #60a5fa;padding:8px 12px;border-radius:0 6px 6px 0;margin-top:10px;color:#bfdbfe}
+    kbd{font-family:inherit;font-size:12px;border:1px solid #475569;border-radius:4px;padding:0 5px;background:#252836;white-space:nowrap}
+    @media print{body{background:#fff;color:#111;padding:12px;font-size:11px}.section{border:1px solid #ccc;background:#f9fafb}table{font-size:10.5px}th{background:#e5e7eb;color:#555}td{border-bottom:1px solid #ddd}tr:hover td{background:none}.matrix .yes{background:#d1fae5;color:#065f46}.matrix .no{color:#9ca3af}.tag-block{background:#d1fae5;color:#065f46}.tag-hit{background:#fee2e2;color:#991b1b}.tag-budget{background:#fef3c7;color:#92400e}.tag-score{background:#ede9fe;color:#5b21b6}.note{background:#eff6ff;color:#1e3a8a}.warn{background:#fef3c7;color:#92400e}h1{color:#111}.subtitle{color:#555}.section a{color:#1d4ed8}.section h2{color:#1d4ed8;border-color:#d1d5db}.section h3{color:#6b21a8}kbd{background:#fff}}
   </style>
 </head>
 <body>
   <h1>Day Zero Live — Facilitator Guide</h1>
-  <p class="subtitle">Cyber Defence Multiplayer Game &bull; Run on a big screen with players on phones</p>
+  <p class="subtitle">Cyber defence multiplayer game &bull; a big screen for the room, phones for the players</p>
+  <p class="warn">This guide includes the answer key. Don't show it on the big screen during a game.</p>
 
   <div class="cols">
 
     <div class="section">
       <h2>1. Setup</h2>
       <ol class="steps">
-        <li>Open <strong>dashboard.html</strong> on the big screen projector/laptop</li>
-        <li>A QR code and session code appear — players scan to join on their phones</li>
-        <li>Wait for all players to join (they appear as cards on the dashboard)</li>
-        <li>Click <strong>Start Game</strong> when ready</li>
+        <li>On the big screen, open the home page and choose a <strong>free lobby</strong>. Only that screen can start, pause or end the game.</li>
+        <li>Click once, or press a key, so the browser will play sound.</li>
+        <li>The lobby shows a large QR code and a 3-digit code. Players scan it, or go to the site and enter the code. Names appear beside it.</li>
+        <li>Press <strong>Start game</strong>. Latecomers can still join <strong>until the first attack</strong>.</li>
       </ol>
-      <div class="note">Each player starts with <strong>£200,000 ICO Budget</strong>. Each breach incurs a <strong>£100,000 fine</strong>. Go to £0 = <strong>eliminated</strong>.</div>
+      <div class="note">Everyone starts with <strong>£300,000</strong>: three lives. Each breach is a <strong>£100,000</strong> ICO fine.</div>
+      <h3>Two lobbies</h3>
+      <p>Lobby A and Lobby B run separate games at the same time. A busy lobby is locked. If your laptop drops off or you refresh, you have 5 minutes to come back in the same browser tab and carry on. "Take over" appears only after a host has been away for 30 seconds. There is no PIN, so don't share the dashboard link with players.</p>
     </div>
 
     <div class="section">
-      <h2>2. Game Flow (per round)</h2>
+      <h2>2. Game flow</h2>
       <ol class="steps">
-        <li><strong>Priority Phase</strong> — Players rank 3 priorities (Money, Data, Maintain Services). Faster = bonus points.</li>
-        <li><strong>Selecting Phase</strong> — 120s timer. Players pick defences to deploy this round. Defences carry over.</li>
-        <li><strong>Spinning</strong> — Wheel spins for about 5.5s. One attack per round, pre-drawn from each priority bucket.</li>
-        <li><strong>Reveal</strong> — Each player sees if they blocked or were breached. ICO fine of £100,000 imposed on breach.</li>
-        <li>Repeat for 3 rounds. Game over → winner announced.</li>
+        <li><strong>Priorities (2 minutes).</strong> Players rank Money, Data and Maintain Services. The screen shows who is ready, never what they chose. <em>Show priority split</em> reveals the share who put each one first. Press <strong>Start Round 1</strong>, or let the timer run out. You are warned if some are still choosing.</li>
+        <li><strong>Pick (2 minutes).</strong> Players pick defences and press <strong>Lock in</strong>. They can change their picks until then. When everyone has locked in, the attack starts after 5 seconds.</li>
+        <li><strong>Attack.</strong> The reel spins to the attack. No screen shows any result until it stops.</li>
+        <li><strong>Reveal.</strong> The big screen shows how many blocked it and what stops it. Each phone shows its own result. <em>View players</em> shows ✓ or ✕ for each person.</li>
+        <li>After Round 3, press <strong>Show results</strong> for places, awards and a round-by-round debrief. <em>Back to lobby</em> keeps everyone joined for another game.</li>
       </ol>
     </div>
 
     <div class="section full">
-      <h2>3. Round Structure & Logic</h2>
+      <h2>3. Running the room</h2>
       <table>
-        <thead>
-          <tr>
-            <th style="width:80px">Phase</th>
-            <th>What Happens</th>
-            <th>Player Action</th>
-            <th>Key Rules</th>
-          </tr>
-        </thead>
+        <thead><tr><th style="width:230px">Key or button</th><th>What it does</th></tr></thead>
         <tbody>
-          <tr>
-            <td><strong>Priority</strong></td>
-            <td>Players rank 3 priorities: 💰 Money, 💾 Data, ⚙️ Maintain Services</td>
-            <td>Tap each item in order, then confirm</td>
-            <td><span class="tag tag-score">75% of score</span> Untimed. Each priority covers 3 attacks.</td>
-          </tr>
-          <tr>
-            <td><strong>Select R1</strong></td>
-            <td>Choose <strong>2 defences</strong> to deploy</td>
-            <td>Tap cards to select</td>
-            <td><span class="tag tag-carry">Carry over</span> — all 2 carry into Round 2</td>
-          </tr>
-          <tr>
-            <td><strong>Select R2</strong></td>
-            <td>Choose <strong>2 more defences</strong> (2 carried from R1 = 4 active)</td>
-            <td>Tap cards to select</td>
-            <td><span class="tag tag-carry">Carry over</span> — all 4 carry into Round 3</td>
-          </tr>
-          <tr>
-            <td><strong>Select R3</strong></td>
-            <td>Choose <strong>1 more defence</strong> (4 carried = 5 active)</td>
-            <td>Tap cards to select</td>
-            <td>Final round. Eliminated players see red screen.</td>
-          </tr>
-          <tr>
-            <td><strong>Attack</strong></td>
-            <td>One attack pre-drawn from each priority bucket, then shuffled</td>
-            <td>Watch the spin</td>
-            <td>One attack per round. Not repeated within a game.</td>
-          </tr>
-          <tr>
-            <td><strong>Result</strong></td>
-            <td>Compare active defences vs attack. If a defence counters the attack → blocked.</td>
-            <td>See blocked/breached result</td>
-            <td><span class="tag tag-block">Blocked</span> = no damage. <span class="tag tag-hit">Breached</span> = <span class="tag tag-budget">-£100k</span> and <span class="tag tag-elim">Eliminated at £0</span></td>
-          </tr>
+          <tr><td><kbd>→</kbd> <kbd>Space</kbd> <kbd>Page Down</kbd> (presentation clicker)</td><td>The main button: start the game, start Round 1, end a round (asks first if anyone hasn't locked in), start the next round, show results. It never leaves the final results.</td></tr>
+          <tr><td><kbd>←</kbd> <kbd>Page Up</kbd></td><td>Switch between the attack and the players' results. In a confirmation box, <kbd>←</kbd> cancels and next confirms.</td></tr>
+          <tr><td><kbd>P</kbd> or <em>Pause</em></td><td>Stops the clock and freezes picks. Paused time never counts against anyone's speed.</td></tr>
+          <tr><td><em>−30s</em> / <em>+30s</em></td><td>Changes the time left.</td></tr>
+          <tr><td><kbd>M</kbd> or 🔊</td><td>Mutes or unmutes the sound (remembered on this computer).</td></tr>
+          <tr><td><kbd>F</kbd></td><td>Full screen.</td></tr>
+          <tr><td><em>⋯</em> menu</td><td>Show the QR code, open this guide (lobby and results only), go back to the lobby keeping players, leave the lobby, or end the session.</td></tr>
+          <tr><td>Click a name twice (or its ✕ twice)</td><td>Removes that player. The first click covers the name with "Click again to remove", so it leaves the screen at once; it cancels itself after 4 seconds. Works in the lobby and during rounds, not on the final results. Their phone says they were removed. They can rejoin only before the first attack.</td></tr>
         </tbody>
       </table>
-    </div>
-
-    <div class="section">
-      <h2>4. Defence → Attack Effectiveness</h2>
-      <table class="matrix">
-        <thead>
-          <tr>
-            <th>Defence</th>
-            <th>Protects</th>
-            <th>🎣 Phish</th>
-            <th>🦠 Mal</th>
-            <th>🔒 Ransom</th>
-            <th>🌊 DDoS</th>
-            <th>💉 SQL</th>
-            <th>⚡ 0-Day</th>
-            <th>🏢 Insider</th>
-            <th>📤 Exfil</th>
-            <th>🎭 Social</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr><td>🛡️ Firewall</td><td>💾 ⚙️</td><td class="yes">✓</td><td class="no">—</td><td class="no">—</td><td class="yes">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
-          <tr><td>💻 Endpoint</td><td>💰 ⚙️</td><td class="no">—</td><td class="yes">✓</td><td class="yes">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
-          <tr><td>🔐 MFA</td><td>💰</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="yes">✓</td></tr>
-          <tr><td>🔒 Encrypt</td><td>💰</td><td class="no">—</td><td class="no">—</td><td class="yes">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
-          <tr><td>🔀 Segmentation</td><td>💰 💾</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="yes">✓</td><td class="no">—</td><td class="yes">✓</td><td class="no">—</td><td class="no">—</td></tr>
-          <tr><td>💾 Backup</td><td>💰 ⚙️</td><td class="no">—</td><td class="no">—</td><td class="yes">✓</td><td class="yes">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
-          <tr><td>👁️ Threat Det.</td><td>💾 ⚙️</td><td class="yes">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="yes">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
-          <tr><td>🔑 Passwords</td><td>💰 💾</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="yes">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="yes">✓</td></tr>
-          <tr><td>📚 Training</td><td>💰 ⚙️</td><td class="no">—</td><td class="yes">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="yes">✓</td></tr>
-          <tr><td>📊 Monitoring</td><td>💾 ⚙️</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="yes">✓</td><td class="no">—</td><td class="yes">✓</td><td class="no">—</td></tr>
-          <tr><td>🔑 Passkeys</td><td>💰 💾</td><td class="yes">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="yes">✓</td></tr>
-          <tr><td>📋 Policy &amp; Procedure</td><td>💰 💾</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="yes">✓</td><td class="yes">✓</td><td class="no">—</td></tr>
-        </tbody>
-      </table>
-      <div class="note">Each defence counters <strong>2 attacks</strong>. Each attack is countered by <strong>2–4 defences</strong>. Hover: Social Eng has the most counters (4).</div>
-    </div>
-
-    <div class="section">
-      <h2>5. Priority → Attack Buckets</h2>
-      <table>
-        <thead><tr><th>Priority</th><th>Covers These Attacks</th></tr></thead>
-        <tbody>
-          <tr><td>💰 <strong>Money</strong></td><td>Ransomware, Insider Threat, Social Engineering</td></tr>
-          <tr><td>💾 <strong>Data</strong></td><td>Phishing, SQL Injection, Data Exfiltration</td></tr>
-          <tr><td>⚙️ <strong>Maintain Services</strong></td><td>Malware, DDoS, Zero-Day Exploit</td></tr>
-        </tbody>
-      </table>
-      <h3>Defences by priority</h3>
-      <p>Each defence counters two attacks, usually in different priority buckets, so most defences protect <strong>two</strong> priorities. Every defence card on the phone shows three evenly spaced tags (Money, Data, Services). Tags the defence protects are lit and the rest are faded; the player's own ranking sets the colour: solid blue for their 1st priority, outlined blue for 2nd, grey for 3rd. A banner above the cards names their first priority and how many defences protect it.</p>
-      <p><strong>Telling the look-alikes apart.</strong> Three defences sound alike to non-technical players, so the phone describes them by where they work: <strong>Endpoint Protection</strong> is antivirus <em>on the device</em> (laptops and phones); <strong>Threat Detection</strong> is an <em>alarm for the whole network</em> that spots an attack already under way; <strong>Continuous Monitoring</strong> is <em>CCTV for your data</em>, recording activity and noticing information leaving. If a table asks which is which, those three phrases are the answer.</p>
-      <table>
-        <thead><tr><th>Priority</th><th>Defences that protect it</th><th>Count</th></tr></thead>
-        <tbody>
-          <tr><td>💰 <strong>Money</strong></td><td>Endpoint Protection, Encryption, Backup &amp; Recovery, Network Segmentation, Policy &amp; Procedure, Multi-Factor Auth, Secure Passwords, Security Training, Passkeys</td><td>9</td></tr>
-          <tr><td>💾 <strong>Data</strong></td><td>Firewall, Threat Detection, Passkeys, Network Segmentation, Secure Passwords, Continuous Monitoring, Policy &amp; Procedure</td><td>7</td></tr>
-          <tr><td>⚙️ <strong>Maintain Services</strong></td><td>Endpoint Protection, Security Training, Firewall, Backup &amp; Recovery, Threat Detection, Continuous Monitoring</td><td>6</td></tr>
-        </tbody>
-      </table>
-      <table>
-        <thead><tr><th>Spans</th><th>Defences</th><th>What they counter</th></tr></thead>
-        <tbody>
-          <tr><td>💰 + 💾</td><td>Network Segmentation</td><td>Insider Threat, SQL Injection</td></tr>
-          <tr><td></td><td>Secure Passwords</td><td>Social Engineering, SQL Injection</td></tr>
-          <tr><td></td><td>Passkeys</td><td>Social Engineering, Phishing</td></tr>
-          <tr><td></td><td>Policy &amp; Procedure</td><td>Insider Threat, Data Exfiltration</td></tr>
-          <tr><td>💰 + ⚙️</td><td>Endpoint Protection</td><td>Ransomware, Malware</td></tr>
-          <tr><td></td><td>Backup &amp; Recovery</td><td>Ransomware, DDoS</td></tr>
-          <tr><td></td><td>Security Training</td><td>Social Engineering, Malware</td></tr>
-          <tr><td>💾 + ⚙️</td><td>Firewall</td><td>Phishing, DDoS</td></tr>
-          <tr><td></td><td>Threat Detection</td><td>Phishing, Zero-Day</td></tr>
-          <tr><td></td><td>Continuous Monitoring</td><td>Data Exfiltration, Zero-Day</td></tr>
-          <tr><td>💰 only</td><td>Multi-Factor Auth</td><td>Social Engineering</td></tr>
-          <tr><td></td><td>Encryption</td><td>Ransomware</td></tr>
-        </tbody>
-      </table>
-      <div class="note"><strong>In play:</strong> dual-purpose defences are the strongest picks; MFA and Encryption (one attack each) are the weakest. Maintain Services is the hardest priority: 6 defences, and each of its attacks has only 2 counters. <strong>Debrief prompt:</strong> ask which priority players ranked first, then which of their defences protected it.</div>
-      <h3>Scoring Formula</h3>
-      <table>
-        <thead><tr><th>Component</th><th>Weight</th><th>How It Works</th></tr></thead>
-        <tbody>
-          <tr><td>Priority Match</td><td><span class="tag tag-score">75%</span></td><td>Rank 1 = 3pts, Rank 2 = 2pts, Rank 3 = 1pt per matching attack</td></tr>
-          <tr><td>Speed</td><td><span class="tag tag-score">25%</span></td><td>Faster defence selection under the round timer. Priority time is not scored.</td></tr>
-          <tr><td>ICO Budget</td><td><span class="tag" style="background:#374151;color:#9ca3af">0%</span></td><td>Removed — ICO Budget is now an elimination mechanic only</td></tr>
-        </tbody>
-      </table>
-      <div class="note"><strong>Awards:</strong> Gold (≥78), Silver (≥58), Bronze (&lt;58). Tiebreaker: fewest breaches.</div>
+      <div class="note"><strong>Phones</strong> stay awake while playing. If a phone loses signal it shows "Reconnecting…" and rejoins by itself. A dropped phone is waited for 30 seconds, then stops holding up the round.</div>
     </div>
 
     <div class="section full">
-      <h2>6. Quick Reference — ICO Budget & Elimination</h2>
+      <h2>4. Rounds</h2>
       <table>
-        <thead><tr><th>Starting ICO Budget</th><th>Fine per Breach</th><th>After 1 Breach</th><th>After 2 Breaches</th><th>Effect</th></tr></thead>
+        <thead><tr><th style="width:90px">Stage</th><th>What happens</th><th>Player action</th><th>Rules</th></tr></thead>
         <tbody>
-          <tr><td><strong>£200,000</strong></td><td>£100,000</td><td>£100,000 — still playing</td><td>£0 — <span class="tag tag-elim">Eliminated</span></td><td>Player sees red screen, cannot select in Round 3</td></tr>
+          <tr><td><strong>Priorities</strong></td><td>Rank 💰 Money, 💾 Data, ⚙️ Maintain Services. The phone lists each one's attacks.</td><td>Tap in order, then <em>Save priorities</em></td><td><span class="tag tag-score">75% of score</span> Final once saved. Anyone who misses it can still do it after Round 1 starts.</td></tr>
+          <tr><td><strong>Round 1</strong></td><td>Choose <strong>2 defences</strong></td><td>Pick, then <em>Lock in</em></td><td>Defences stay in place for later rounds.</td></tr>
+          <tr><td><strong>Round 2</strong></td><td>Choose <strong>2 more</strong> (4 in place)</td><td>Pick, then <em>Lock in</em></td><td>As above.</td></tr>
+          <tr><td><strong>Round 3</strong></td><td>Choose <strong>1 more</strong> (5 in place)</td><td>Pick, then <em>Lock in</em></td><td>Final round.</td></tr>
+          <tr><td><strong>Attack</strong></td><td>One attack from each priority group, in a random order</td><td>Watch the big screen</td><td>No attack repeats in a game.</td></tr>
+          <tr><td><strong>Result</strong></td><td>If any defence in place stops the attack, it is blocked</td><td>See the result and what stops it</td><td><span class="tag tag-block">Blocked</span> no cost. <span class="tag tag-hit">Breached</span> <span class="tag tag-budget">−£100k</span></td></tr>
         </tbody>
       </table>
+    </div>
+
+    <div class="section full">
+      <h2>5. Answer key: which defences stop which attacks</h2>
+      <table class="matrix" id="t-matrix"></table>
+      <div class="note" id="matrix-note"></div>
+    </div>
+
+    <div class="section">
+      <h2>6. Priorities</h2>
+      <table id="t-buckets"></table>
+      <h3>Defences that protect each priority</h3>
+      <table id="t-by-priority"></table>
+      <h3>Which priorities each defence covers</h3>
+      <table id="t-spans"></table>
+    </div>
+
+    <div class="section">
+      <h2>7. In play</h2>
+      <ul id="play-notes"></ul>
+      <h3>What players see on a defence card</h3>
+      <p>Three tags (Money, Data, Services). The priorities a defence protects are lit and the rest are faded. Solid blue is the player's 1st priority, outlined blue their 2nd. Cards protecting the 1st priority are listed first. A bar at the bottom shows which priorities their picks cover, and warns them if nothing protects their 1st.</p>
+      <h3>Telling the look-alikes apart</h3>
+      <p><strong>Endpoint Protection</strong> is antivirus <em>on the device</em> (laptops and phones). <strong>Threat Detection</strong> is an <em>alarm for the whole network</em> that spots unusual activity, whether from a new attack or someone inside. <strong>Continuous Monitoring</strong> is <em>CCTV for your data</em>, noticing information leaving.</p>
+      <h3>Debrief prompts</h3>
+      <ul>
+        <li>Which priority did you put first, and which of your defences protected it?</li>
+        <li>Which attack caught most of the room out? What would your organisation do about it?</li>
+        <li>Did anyone spend two picks on defences that do the same job? What would you swap?</li>
+        <li>An email from the "boss" asks for gift cards, with no link or password. What stops that? (Checking the request another way: a phone call, or in person.)</li>
+      </ul>
+    </div>
+
+    <div class="section full">
+      <h2>If someone challenges a matchup</h2>
+      <p>The game gives each card exactly two attacks, so a few are simplified. Say so, and use it in the debrief.</p>
+      <table>
+        <thead><tr><th style="width:230px">Matchup</th><th>What to say</th></tr></thead>
+        <tbody>
+          <tr><td>Firewall stops DDoS</td><td>Only small floods. Large ones need defences upstream, with your internet provider or a content delivery network: that's the DDoS &amp; Web Protection card.</td></tr>
+          <tr><td>Encryption stops SQL injection</td><td>Only if the sensitive data inside the database is itself encrypted (and passwords hashed). The main fix is secure coding.</td></tr>
+          <tr><td>Threat Detection stops insider threat</td><td>It catches insiders by spotting unusual activity, such as mass deletion.</td></tr>
+          <tr><td>Security Training stops phishing</td><td>It helps, but nobody spots every phishing email. NCSC says training is often over-emphasised: technical measures such as MFA matter too.</td></tr>
+          <tr><td>Why doesn't Policy &amp; Procedure stop social engineering?</td><td>A "we never ask for your password" rule certainly helps. Cards are kept to two attacks each so that every priority is equally protected.</td></tr>
+          <tr><td>Why doesn't Encryption stop ransomware?</td><td>Attackers can simply encrypt your files again. Backups, updates and segmentation are what help.</td></tr>
+        </tbody>
+      </table>
+      <p>Further reading: <a href="https://www.ncsc.gov.uk/guidance/mitigating-malware-and-ransomware-attacks" target="_blank" rel="noopener">NCSC: malware and ransomware</a> &bull; <a href="https://www.ncsc.gov.uk/guidance/phishing" target="_blank" rel="noopener">NCSC: phishing</a> &bull; <a href="https://www.ncsc.gov.uk/guidance/dos-upstream-defences" target="_blank" rel="noopener">NCSC: denial of service</a> &bull; <a href="https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html" target="_blank" rel="noopener">OWASP: SQL injection</a></p>
+    </div>
+
+    <div class="section">
+      <h2>8. Score, places and awards</h2>
+      <table>
+        <thead><tr><th>Part</th><th>Weight</th><th>How it works</th></tr></thead>
+        <tbody>
+          <tr><td>Protecting priorities</td><td><span class="tag tag-score">75%</span></td><td>Attacks blocked, counted ×3 for your 1st priority, ×2 for your 2nd, ×1 for your 3rd, as a share of the most you could have scored. No priorities set means 0.</td></tr>
+          <tr><td>Speed</td><td><span class="tag tag-score">25%</span></td><td>How quickly your picks are complete each round, against the round length. Paused time is ignored. An unfinished round counts as the slowest. Priority time isn't scored.</td></tr>
+          <tr><td>Budget</td><td><span class="tag" style="background:#374151;color:#cbd5e1">—</span></td><td>Not scored. It decides who is still standing.</td></tr>
+        </tbody>
+      </table>
+      <div class="note"><strong>Places:</strong> players still standing first, then highest score, fewest breaches, quickest picks.<br><strong>Awards</strong> go by score, not place: Gold 78 and over, Silver 58 and over, otherwise Bronze.</div>
+    </div>
+
+    <div class="section">
+      <h2>9. ICO budget: three lives</h2>
+      <table>
+        <thead><tr><th>Start</th><th>1 breach</th><th>2 breaches</th><th>3 breaches</th></tr></thead>
+        <tbody><tr><td><strong>£300,000</strong></td><td>£200,000</td><td>£100,000</td><td><span class="tag tag-hit">£0, out of budget</span></td></tr></tbody>
+      </table>
+      <p>There are three rounds, so nobody sits a round out. A player can only run out of budget on the final attack.</p>
     </div>
 
   </div>
+
+<script src="/shared.js"></script>
+<script>
+// The tables below are built from the game's own data, so they always match how it plays
+const{ATTACKS,DEFENCES,PRIORITY_MAP,PRIORITY_ORDER,PRIORITY_EMOJIS,DEFENCE_PRIORITIES}=GAME_DATA;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const attack=id=>ATTACKS.find(a=>a.id===id);
+const list=items=>items.length<2?items.join(''):items.slice(0,-1).join(', ')+' and '+items[items.length-1];
+const SHORT={phishing:'Phishing',malware:'Malware',ransomware:'Ransomware',ddos:'DDoS',sql_injection:'SQL',zero_day:'Zero-day',insider:'Insider',data_exfil:'Data exfil.',social_eng:'Social eng.'};
+const protectors=p=>DEFENCES.filter(d=>DEFENCE_PRIORITIES[d.id].includes(p));
+const counters=a=>DEFENCES.filter(d=>d.counters.includes(a.id)).length;
+
+$('t-matrix').innerHTML='<thead><tr><th>Defence</th><th>Protects</th>'+ATTACKS.map(a=>`<th title="${esc(a.name)}">${a.icon}<br>${esc(SHORT[a.id]||a.name)}</th>`).join('')+'</tr></thead><tbody>'+
+  DEFENCES.map(d=>`<tr><td>${d.icon} ${esc(d.name)}</td><td>${DEFENCE_PRIORITIES[d.id].map(p=>PRIORITY_EMOJIS[p]).join(' ')}</td>`+ATTACKS.map(a=>d.counters.includes(a.id)?'<td class="yes">✓</td>':'<td class="no">—</td>').join('')+'</tr>').join('')+'</tbody>';
+
+const per=DEFENCES.map(d=>d.counters.length),each=ATTACKS.map(counters);
+const range=n=>Math.min(...n)===Math.max(...n)?String(n[0]):`${Math.min(...n)}–${Math.max(...n)}`;
+const fewest=ATTACKS.filter(a=>counters(a)===Math.min(...each)).map(a=>a.name);
+$('matrix-note').innerHTML=`Each defence stops <strong>${range(per)} attacks</strong>. Each attack can be stopped by <strong>${range(each)} defences</strong>${fewest.length<ATTACKS.length?`; ${esc(list(fewest))} have the fewest`:''}.`;
+
+$('t-buckets').innerHTML='<thead><tr><th>Priority</th><th>Its attacks</th></tr></thead><tbody>'+
+  PRIORITY_ORDER.map(p=>`<tr><td>${PRIORITY_EMOJIS[p]} <strong>${esc(p)}</strong></td><td>${PRIORITY_MAP[p].map(id=>esc(attack(id).name)).join(', ')}</td></tr>`).join('')+'</tbody>';
+$('t-by-priority').innerHTML='<thead><tr><th>Priority</th><th>Defences</th><th>Count</th></tr></thead><tbody>'+
+  PRIORITY_ORDER.map(p=>`<tr><td>${PRIORITY_EMOJIS[p]} <strong>${esc(p)}</strong></td><td>${protectors(p).map(d=>esc(d.name)).join(', ')}</td><td>${protectors(p).length}</td></tr>`).join('')+'</tbody>';
+$('t-spans').innerHTML='<thead><tr><th>Covers</th><th>Defence</th><th>Stops</th></tr></thead><tbody>'+
+  [...DEFENCES].sort((a,b)=>DEFENCE_PRIORITIES[a.id].join().localeCompare(DEFENCE_PRIORITIES[b.id].join())).map(d=>`<tr><td>${DEFENCE_PRIORITIES[d.id].map(p=>PRIORITY_EMOJIS[p]).join(' + ')}</td><td>${esc(d.name)}</td><td>${d.counters.map(id=>esc(attack(id).name)).join(', ')}</td></tr>`).join('')+'</tbody>';
+
+// Facts worth knowing before a debrief, worked out from the same data
+const notes=[];
+const sizes=PRIORITY_ORDER.map(p=>({p,n:protectors(p).length})).sort((a,b)=>a.n-b.n);
+if(sizes[0].n<sizes[1].n){
+  const hard=sizes[0].p;
+  notes.push(`<strong>${esc(hard)} is the hardest priority:</strong> ${sizes[0].n} defences protect it (the others have ${esc(list([...new Set(sizes.slice(1).map(x=>String(x.n)))]))}), and each of its attacks has ${range(PRIORITY_MAP[hard].map(id=>counters(attack(id))))} counters.`);
+}
+if(sizes[0].n===sizes[sizes.length-1].n)notes.push(`<strong>The priorities are evenly matched:</strong> ${sizes[0].n} defences protect each one.`);
+const single=DEFENCES.filter(d=>DEFENCE_PRIORITIES[d.id].length===1);
+if(!single.length)notes.push('<strong>Every defence covers two priorities,</strong> so no pick protects only one.');
+else notes.push(`<strong>${esc(list(single.map(d=>d.name)))}</strong> protect${single.length===1?'s':''} only one priority.`);
+const same={};
+DEFENCES.forEach(d=>{const k=[...d.counters].sort().join();(same[k]=same[k]||[]).push(d)});
+Object.values(same).filter(g=>g.length>1).forEach(g=>notes.push(`<strong>${esc(list(g.map(d=>d.name)))} stop exactly the same attacks</strong> (${esc(list(g[0].counters.map(id=>attack(id).name)))}). Choosing both wastes a pick: a good debrief point.`));
+$('play-notes').innerHTML=notes.map(n=>`<li>${n}</li>`).join('');
+</script>
 </body>
 </html>

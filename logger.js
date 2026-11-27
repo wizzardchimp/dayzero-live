@@ -78,9 +78,12 @@ function init() {
       CREATE INDEX IF NOT EXISTS idx_sessions_started ON sessions(started_at);
       CREATE INDEX IF NOT EXISTS idx_events_ts ON events(ts);
     `);
+    // Upgrade databases created before the rules were versioned (every game in them used version 1)
+    const sessionCols = db.prepare('PRAGMA table_info(sessions)').all().map(c => c.name);
+    if (!sessionCols.includes('rules_version')) db.exec('ALTER TABLE sessions ADD COLUMN rules_version INTEGER DEFAULT 1');
     stmt.session = db.prepare(`INSERT OR REPLACE INTO sessions
-      (id,lobby,started_at,ended_at,outcome,player_count,rounds_played,duration_sec,priority_expired,priority_duration_sec,exported_at)
-      VALUES (@id,@lobby,@startedAt,@endedAt,@outcome,@playerCount,@roundsPlayed,@durationSec,@priorityExpired,@priorityDurationSec,@exportedAt)`);
+      (id,lobby,started_at,ended_at,outcome,player_count,rounds_played,duration_sec,priority_expired,priority_duration_sec,exported_at,rules_version)
+      VALUES (@id,@lobby,@startedAt,@endedAt,@outcome,@playerCount,@roundsPlayed,@durationSec,@priorityExpired,@priorityDurationSec,@exportedAt,@rulesVersion)`);
     stmt.player = db.prepare(`INSERT OR REPLACE INTO session_players
       (session_id,idx,score,award,budget,breaches,eliminated_round,priority,priority_pct,speed_pct,late_priority,disconnects,defences,round_results,select_secs)
       VALUES (@sessionId,@idx,@score,@award,@budget,@breaches,@eliminatedRound,@priority,@priorityPct,@speedPct,@latePriority,@disconnects,@defences,@roundResults,@selectSecs)`);
@@ -116,7 +119,7 @@ function recordSession(s) {
         id: s.id, lobby: s.lobby, startedAt: s.startedAt, endedAt: s.endedAt, outcome: s.outcome,
         playerCount: s.playerCount, roundsPlayed: s.roundsPlayed, durationSec: s.durationSec,
         priorityExpired: s.priorityExpired ? 1 : 0, priorityDurationSec: s.priorityDurationSec || 0,
-        exportedAt: s.exportedAt || null,
+        exportedAt: s.exportedAt || null, rulesVersion: s.rulesVersion || 1,
       });
       (s.players || []).forEach(p => stmt.player.run({
         sessionId: s.id, idx: p.idx, score: p.score, award: p.award, budget: p.budget, breaches: p.breaches,
@@ -159,7 +162,8 @@ function exportSession(id) {
     return {
       schema: 1, id: s.id, lobby: s.lobby, startedAt: s.started_at, endedAt: s.ended_at, outcome: s.outcome,
       playerCount: s.player_count, roundsPlayed: s.rounds_played, durationSec: s.duration_sec,
-      priorityExpired: !!s.priority_expired, priorityDurationSec: s.priority_duration_sec, players, rounds,
+      priorityExpired: !!s.priority_expired, priorityDurationSec: s.priority_duration_sec,
+      rulesVersion: s.rules_version || 1, players, rounds,
     };
   }, null);
 }

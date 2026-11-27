@@ -93,22 +93,60 @@
     .lobby.in-progress .btn-start,.lobby.open .btn-start{background:linear-gradient(135deg,#475569,#334155);box-shadow:none}
     .lobby.free .btn-start{background:linear-gradient(135deg,#10b981,#047857);box-shadow:0 8px 28px rgba(16,185,129,.4)}
     .lobby .alt{display:block;margin-top:10px;text-align:right;font-size:12px;color:rgba(255,255,255,.55);text-decoration:underline}
-    .hint kbd{display:inline-block;min-width:22px;padding:1px 7px;margin:0 2px;border-radius:5px;border:1px solid rgba(255,255,255,.45);border-bottom-width:2px;background:rgba(255,255,255,.1);font:700 13px/1.4 inherit;color:#fff;text-align:center}
-    .hint,.join{text-shadow:0 1px 6px rgba(0,0,0,.9);background:rgba(15,17,23,.6);border-radius:10px;padding:8px 14px;display:inline-block}
-    .join{margin-top:12px;font-size:13px;color:rgba(255,255,255,.7)}
-    .join input{width:90px;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(15,17,23,.7);color:#fff;text-align:center;font-size:16px;letter-spacing:2px;margin:0 6px}
-    .join button{padding:8px 14px;border:none;border-radius:8px;background:#2563eb;color:#fff;font-weight:700;cursor:pointer}
+    kbd{display:inline-block;min-width:22px;padding:1px 7px;margin:0 2px;border-radius:5px;border:1px solid rgba(255,255,255,.45);border-bottom-width:2px;background:rgba(255,255,255,.1);font:700 12px/1.4 inherit;color:#fff;text-align:center}
+    .content{display:flex;flex-direction:column;align-items:center;gap:14px;max-width:100%}
+    .hint,.join,.facil{text-shadow:0 1px 6px rgba(0,0,0,.9);background:rgba(15,17,23,.66);border-radius:12px;padding:9px 16px}
+    .hero,.host-title,.join-title{display:none}
+    .join{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;font-size:15px;color:#fff}
+    .join-row{display:flex;gap:8px}
+    .join input{width:104px;padding:9px;border-radius:8px;border:1px solid rgba(255,255,255,.35);background:rgba(15,17,23,.8);color:#fff;text-align:center;font-size:18px;font-weight:700;letter-spacing:3px}
+    .join button{padding:9px 18px;border:none;border-radius:8px;background:#2563eb;color:#fff;font-size:15px;font-weight:800;cursor:pointer}
+    .join-err{flex-basis:100%;font-size:13px;font-weight:700;color:#fca5a5}
+    .join-err:empty{display:none}
+    .facil{font-size:13px;color:rgba(255,255,255,.85);line-height:2}
+    .facil a{color:#93c5fd;font-weight:700;white-space:nowrap}
     @media(max-width:600px){
       .btn-start{padding:18px 40px;font-size:18px}
+    }
+    /* Phones: players come first, hosting is further down */
+    @media (max-width:760px), (pointer:coarse) and (max-height:520px){
+      html,body{height:auto;min-height:100%}
+      body{overflow:auto}
+      .stage{width:100%;height:auto;min-height:100vh;min-height:100dvh;background:none;justify-content:flex-start;padding-bottom:28px}
+      .hero{display:block;width:100%;max-width:640px;height:auto}
+      .content{width:100%;max-width:480px;padding:16px 14px}
+      .join{order:1;width:100%;flex-direction:column;gap:10px;padding:18px 16px;background:#1a1d28;border:2px solid #2563eb;border-radius:16px}
+      .join-title{display:block;font-size:24px;font-weight:900}
+      .join-text{text-align:center;color:#cbd5e1;font-size:15px}
+      .wide-only{display:none}
+      .join-row{width:100%}
+      .join input{flex:1;min-width:0;padding:13px;font-size:22px}
+      .join button{padding:13px 20px;font-size:17px}
+      .host-title{display:block;order:2;margin-top:14px;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#94a3b8;text-align:center}
+      .lobbies{order:3;width:100%;gap:12px}
+      .lobby{width:100%;padding:14px 16px;gap:10px;background:#151823}
+      .lobby h2{font-size:18px;margin-bottom:6px}
+      .lobby .action{max-width:100%}
+      .lobby .btn-start{padding:11px 16px;font-size:13px;letter-spacing:.3px;white-space:normal;text-align:center;line-height:1.35}
+      .lobbies .hint{width:100%;text-align:center}
+      /* the guide holds the answer key, so it isn't offered on players' phones */
+      .facil{display:none}
     }
   </style>
 </head>
 <body>
   <div class="stage">
+    <img class="hero" src="/Landing.png" alt="Day Zero. It's happened…">
     <div class="content">
       <div class="lobbies" id="lobbies"><div class="hint">Checking lobbies…</div></div>
-      <div class="hint">Facilitator shortcut: press <kbd>F</kbd> on the dashboard for fullscreen</div>
-      <form class="join" id="join">Player? Enter your code:<input id="code" inputmode="numeric" maxlength="3" placeholder="123"><button type="submit">Join</button></form>
+      <form class="join" id="join" novalidate>
+        <strong class="join-title">Playing?</strong>
+        <span class="join-text"><b class="wide-only">Playing? </b>Enter the code on the big screen</span>
+        <div class="join-row"><input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="123" aria-label="3-digit game code" autocomplete="off"><button type="submit">Join game</button></div>
+        <div class="join-err" id="join-err" role="alert"></div>
+      </form>
+      <h2 class="host-title">Running the session on a big screen?</h2>
+      <div class="facil"><span class="keys">Facilitator keys on the dashboard: <kbd>F</kbd> fullscreen · <kbd>→</kbd> or clicker for next · <kbd>P</kbd> pause · <kbd>M</kbd> mute &nbsp;·&nbsp; </span><a href="/facilitator.html">Facilitator guide</a></div>
     </div>
   </div>
 <script>
@@ -117,7 +155,7 @@ const LABEL={free:'Free','open':'Open — waiting for players','in-progress':'In
 function card(l){
   let detail='Ready to host';
   if(l.state==='open')detail=l.players+' player'+(l.players===1?'':'s')+' in the lobby'+(l.hostAway?' · host reconnecting':'');
-  if(l.state==='in-progress')detail=(l.phase==='gameover'?'Final scores':'Round '+Math.min(Math.max(1,l.round),l.maxRounds)+' of '+l.maxRounds)+' · '+l.players+' player'+(l.players===1?'':'s')+(l.hostAway?' · host reconnecting':'');
+  if(l.state==='in-progress')detail=(l.phase==='gameover'?'Final scores':l.phase==='priority'?'Choosing priorities':'Round '+Math.min(Math.max(1,l.round),l.maxRounds)+' of '+l.maxRounds)+' · '+l.players+' player'+(l.players===1?'':'s')+(l.hostAway?' · host reconnecting':'');
   const href='/dashboard.html?room='+encodeURIComponent(l.id);
   const busy=l.state!=='free';
   const label=l.state==='free'?'Host '+l.name:(l.state==='open'?'In use — pick another':'Game running — pick another');
@@ -126,18 +164,27 @@ function card(l){
   return '<div class="lobby '+l.state+'"><div class="info"><h2>'+l.name+'</h2><div class="badge"><i></i>'+LABEL[l.state]+'</div><div class="detail">'+detail+'</div></div><div class="action">'+main+
     (busy?'<a class="alt" href="'+href+'">'+(l.canTakeOver?'Host has left — take over this lobby':'I am the host of this lobby')+'</a>':'')+'</div></div>';
 }
+let drawn='';
 async function refresh(){
   try{
     const r=await fetch('/api/lobbies',{cache:'no-store'});
-    const list=await r.json();
-    el.innerHTML=list.map(card).join('');
+    const html=(await r.json()).map(card).join('');
+    // only redraw on a change, so a tap can't land on a button that is being replaced
+    if(html!==drawn){drawn=html;el.innerHTML=html}
   }catch(e){}
 }
 refresh();setInterval(refresh,3000);
 document.getElementById('join').addEventListener('submit',e=>{
   e.preventDefault();
-  const c=document.getElementById('code').value.trim();
+  const box=document.getElementById('code'),c=box.value.trim();
   if(/^\d{3}$/.test(c))location.href='/play.html?code='+c;
+  else{document.getElementById('join-err').textContent='Enter the 3-digit code shown on the big screen.';box.focus()}
+});
+// On a phone, check before opening the host's dashboard: players kept finding it first
+const phoneLayout=window.matchMedia('(max-width:760px), (pointer:coarse) and (max-height:520px)');
+el.addEventListener('click',e=>{
+  const link=e.target.closest('a[href^="/dashboard.html"]');
+  if(link&&phoneLayout.matches&&!confirm('This opens the host dashboard, which is made for the big screen.\n\nPlaying? Press Cancel and enter the code instead.'))e.preventDefault();
 });
 </script>
 </body>

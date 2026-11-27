@@ -2,1037 +2,899 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
 <title>Day Zero — Player</title>
 <script src="/socket.io/socket.io.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#f0f2f5;--bg2:#ffffff;--bg3:#f8f9fa;--accent:#2563eb;--accent2:#3b82f6;--accent-light:#dbeafe;--green:#10b981;--green-light:#d1fae5;--orange:#f59e0b;--orange-light:#fef3c7;--red:#ef4444;--red-light:#fee2e2;--purple:#8b5cf6;--purple-light:#ede9fe;--text:#1e293b;--text2:#475569;--text3:#94a3b8;--border:#e2e8f0;--shadow:0 4px 24px rgba(0,0,0,.06);--shadow-lg:0 8px 40px rgba(0,0,0,.1);--radius:16px;--radius-sm:10px}
+:root{--bg:#f0f2f5;--bg2:#ffffff;--bg3:#f8f9fa;--card:#ffffff;--accent:#2563eb;--accent2:#3b82f6;--accent-light:#dbeafe;--green:#10b981;--green-dark:#047857;--green-light:#d1fae5;--orange:#f59e0b;--orange-dark:#b45309;--orange-light:#fef3c7;--red:#ef4444;--red-light:#fee2e2;--purple:#8b5cf6;--text:#1e293b;--text2:#475569;--text3:#64748b;--border:#e2e8f0;--shadow-lg:0 8px 40px rgba(0,0,0,.1);--radius:16px;--radius-sm:10px;--hh:60px}
 *{margin:0;padding:0;box-sizing:border-box}
-body{font-family:'Inter',system-ui,sans-serif;background:linear-gradient(135deg,#f0f2f5 0%,#e8ecf1 50%,#f0f2f5 100%);color:var(--text);min-height:100vh;min-height:100dvh;overflow:hidden;-webkit-tap-highlight-color:transparent;padding-bottom:env(safe-area-inset-bottom)}
+body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;min-height:100dvh;overflow:hidden;-webkit-tap-highlight-color:transparent}
 button{font-family:inherit;cursor:pointer;border:none;outline:none;-webkit-tap-highlight-color:transparent}
-button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hidden{display:none!important}
 
 /* ===== HEADER ===== */
-.header{position:fixed;top:0;left:0;right:0;z-index:50;display:flex;align-items:center;justify-content:space-between;padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top));background:rgba(255,255,255,.92);backdrop-filter:blur(12px);border-bottom:1px solid var(--border)}
-.header h1{font-size:16px;font-weight:800;color:var(--text)}
-.header-timer{font-size:18px;font-weight:900;font-variant-numeric:tabular-nums;min-width:58px;text-align:center}
-.header-timer.hidden{display:none}
+.header{position:fixed;top:0;left:0;right:0;z-index:50;height:calc(var(--hh) + env(safe-area-inset-top));padding:env(safe-area-inset-top) 12px 0;display:flex;align-items:center;justify-content:space-between;gap:8px;background:rgba(255,255,255,.96);border-bottom:1px solid var(--border)}
+.header h1{font-size:15px;font-weight:900;white-space:nowrap}
+.header-right{display:flex;align-items:center;gap:9px;min-width:0}
+.header-budget{display:flex;flex-direction:column;align-items:flex-end;line-height:1.15}
+.header-budget .label{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text3)}
+.header-budget .amount{font-weight:800;font-size:15px;font-variant-numeric:tabular-nums}
+.header-budget .amount.ok{color:var(--green-dark)}
+.header-budget .amount.low{color:var(--orange-dark)}
+.header-budget .amount.critical{color:var(--red)}
+.header-timer{font-size:18px;font-weight:900;font-variant-numeric:tabular-nums;min-width:52px;text-align:center}
 .header-timer.warning{color:var(--orange)}
 .header-timer.danger{color:var(--red)}
-.header-right{display:flex;align-items:center;gap:10px}
-.conn-dot{width:8px;height:8px;border-radius:50%;background:#94a3b8;transition:background .3s;flex-shrink:0}
+.round-badge{background:var(--accent-light);color:var(--accent);padding:4px 10px;border-radius:20px;font-weight:700;font-size:11px;letter-spacing:.4px;text-transform:uppercase;white-space:nowrap}
+.conn-dot{width:9px;height:9px;border-radius:50%;background:#94a3b8;flex-shrink:0}
 .conn-dot.ready{background:var(--green)}
 .conn-dot.disconnected{background:var(--red)}
-.header-budget{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:600}
-.header-budget .label{color:var(--text3);font-weight:500;display:none}
-.header-budget .amount{font-weight:800;font-size:15px}
-.header-budget .amount.ok{color:var(--green)}
-.header-budget .amount.low{color:var(--orange)}
-.header-budget .amount.critical{color:var(--red);animation:budgetPulse 1s ease-in-out infinite}
-@keyframes budgetPulse{0%,100%{opacity:1}50%{opacity:.5}}
-.round-badge{background:var(--accent-light);color:var(--accent);padding:4px 10px;border-radius:20px;font-weight:700;font-size:11px;letter-spacing:.5px}
 
-/* ===== MAIN ===== */
-.main{position:fixed;top:64px;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;overflow:hidden}
-.main.selecting{justify-content:flex-start;overflow-y:auto;padding:12px 12px calc(24px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
-.round-title{font-size:22px;font-weight:800;margin-bottom:6px;text-align:center}
-.round-sub{font-size:15px;color:var(--text2);margin-bottom:16px;text-align:center}
-.selection-counter{font-size:14px;font-weight:700;color:var(--accent);margin-bottom:12px;text-align:center}
+/* ===== BANNERS & TOAST ===== */
+.banner{position:fixed;left:12px;right:12px;top:calc(var(--hh) + env(safe-area-inset-top) + 8px);border-radius:12px;padding:11px 14px;font-size:14px;font-weight:700;text-align:center;box-shadow:var(--shadow-lg);margin:0 auto;max-width:500px}
+.net-banner{z-index:300;background:#b91c1c;color:#fff}
+.pause-banner{z-index:195;background:var(--orange-light);color:var(--orange-dark);border:1px solid var(--orange)}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:310;margin:0 auto;max-width:420px;background:#0f172a;color:#fff;border-radius:12px;padding:12px 14px;font-size:14px;font-weight:600;text-align:center;box-shadow:var(--shadow-lg)}
 
-/* ===== DEFENCE CARDS (phone-first: vertical) ===== */
-.defence-grid{display:flex;flex-direction:column;gap:10px;width:100%;max-width:500px;margin-bottom:16px}
-.defence-card{background:var(--bg2);border:2px solid var(--border);border-radius:var(--radius);padding:12px 14px;text-align:left;transition:all .15s;cursor:pointer;position:relative;overflow:hidden;min-height:64px;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:12px;-webkit-user-select:none;user-select:none}
-.defence-card:active:not(.carried):not(.locked){transform:scale(.97)}
-.defence-card.selected{border-color:var(--accent);background:var(--accent-light)}
-.defence-card.carried{border-color:var(--green);background:var(--green-light);cursor:default}
-.defence-card.carried::after{content:'DEPLOYED';position:absolute;top:6px;right:6px;background:var(--green);color:#fff;font-size:10px;font-weight:700;padding:2px 8px;border-radius:8px;letter-spacing:1px}
-.defence-card.locked{opacity:.4;cursor:not-allowed}
-.defence-icon{font-size:28px}
-.defence-name{font-weight:700;font-size:15px}
-.defence-card-body{min-width:0;flex:1}
-.dp-tags{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
-.dp-tag{font-size:12px;font-weight:600;padding:4px 2px;border-radius:7px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid #cbd5e1;background:#fff;color:var(--text2)}
-.dp-tag.off{background:transparent;border:1px dashed var(--border);color:var(--text3);font-weight:500;opacity:.7}
+/* ===== DEFENCE PICKING ===== */
+.main{position:fixed;top:calc(var(--hh) + env(safe-area-inset-top));left:0;right:0;bottom:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 12px 24px;display:flex;flex-direction:column;align-items:center}
+.main:not(.selecting){display:none}
+.sel-head{position:sticky;top:0;z-index:5;width:100%;max-width:500px;background:var(--bg);padding:12px 2px 8px}
+.sel-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.sel-title{font-size:18px;font-weight:800}
+.sel-count{font-size:14px;font-weight:800;color:var(--accent);white-space:nowrap}
+.sel-pri{font-size:12.5px;color:var(--text2);margin-top:3px;line-height:1.35}
+.sel-pri b{color:var(--accent)}
+.deployed{width:100%;max-width:500px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:10px;font-size:12px;font-weight:600;color:var(--text3)}
+.dep-chip{background:var(--green-light);color:var(--green-dark);border:1px solid var(--green);border-radius:999px;padding:3px 10px;font-weight:700}
+.defence-grid{display:flex;flex-direction:column;gap:7px;width:100%;max-width:500px}
+.defence-card{position:relative;background:var(--bg2);border:2px solid var(--border);border-radius:14px;padding:7px 11px 8px;text-align:left;cursor:pointer;user-select:none;-webkit-user-select:none;transition:border-color .15s,background .15s,opacity .15s}
+.defence-card:active{transform:scale(.985)}
+.dc-top{display:flex;align-items:center;gap:7px}
+.defence-icon{font-size:18px;line-height:1.2;flex-shrink:0}
+.defence-name{font-weight:700;font-size:15px;line-height:1.25;min-width:0}
+.defence-counters{font-size:12.5px;color:var(--text2);line-height:1.3;margin-top:2px}
+.dp-tags{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:5px}
+.dp-tag{font-size:11.5px;font-weight:600;padding:1px 2px;border-radius:6px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid #cbd5e1;background:#fff;color:var(--text2)}
+.dp-tag.off{background:transparent;border:1px dashed var(--border);color:#94a3b8;font-weight:500;opacity:.75}
 .dp-tag.r1{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
 .dp-tag.r2{background:#fff;border-color:var(--accent);color:var(--accent)}
-.dp-banner{width:100%;background:var(--bg2);border:1px solid var(--accent);border-radius:var(--radius-sm);padding:9px 12px;margin:0 0 4px;text-align:left}
-.dp-banner b{display:block;font-size:15px;color:var(--text)}
-.dp-banner span{display:block;font-size:12px;color:var(--text2);line-height:1.4;margin-top:2px}
-.dp-legend{font-size:12px;color:var(--text3);text-align:center;margin:0 0 2px;width:100%}
-.defence-counters{font-size:13px;color:var(--text2);line-height:1.35}
-.defence-card.selected .defence-name{color:var(--accent)}
-.defence-card.carried .defence-name{color:var(--green)}
+.defence-card.selected{border-color:var(--accent);background:var(--accent-light)}
+.defence-card.selected .defence-name{color:var(--accent);padding-right:72px}
+.defence-card.selected::after{content:'✓ Picked';position:absolute;top:7px;right:9px;background:var(--accent);color:#fff;font-size:11px;font-weight:800;border-radius:999px;padding:2px 8px}
+.defence-card.final{border-color:var(--green);background:var(--green-light)}
+.defence-card.final .defence-name{color:var(--green-dark);padding-right:72px}
+.defence-card.final::after{content:'✓ Locked';background:var(--green-dark)}
+.defence-card.dim{opacity:.5}
 
-/* ===== TIMER ===== */
-.timer-section{display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:16px}
-.timer-display{font-size:40px;font-weight:900;font-variant-numeric:tabular-nums;min-width:100px;text-align:center}
-.timer-display.warning{color:var(--orange)}
-.timer-display.danger{color:var(--red);animation:pulse .5s infinite}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+/* ===== LOCK BAR ===== */
+.lock-bar{position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--bg2);border-top:1px solid var(--border);box-shadow:0 -8px 30px rgba(0,0,0,.08);padding:7px 14px calc(8px + env(safe-area-inset-bottom))}
+.lb-inner{max-width:500px;margin:0 auto}
+.lb-label{font-size:11.5px;font-weight:700;color:var(--text3);margin-bottom:4px}
+.lb-cover{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:6px}
+.lb-chip{font-size:12px;font-weight:700;border-radius:8px;padding:3px 3px;text-align:center;border:1px solid var(--border);color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lb-chip.yes{background:var(--green-light);border-color:var(--green);color:var(--green-dark)}
+.lb-chip.gap{background:var(--orange-light);border-color:var(--orange);color:var(--orange-dark)}
+.lb-warn{font-size:12.5px;font-weight:700;color:var(--orange-dark);margin:-1px 0 8px}
+.lb-btn{width:100%;min-height:46px;border-radius:12px;font-size:17px;font-weight:800;background:linear-gradient(135deg,var(--accent),var(--purple));color:#fff}
+.lb-btn:disabled{background:#e2e8f0;color:#475569;cursor:default}
+.lb-btn.done:disabled{background:var(--green-light);color:var(--green-dark)}
+.lb-note{font-size:12px;color:var(--text3);text-align:center;margin-top:4px;min-height:15px}
+.lb-note.countdown{color:var(--green-dark);font-weight:800;font-size:13px}
 
-/* ===== STATUS BAR (hidden on phone) ===== */
-.status-bar{display:none}
+/* ===== OVERLAYS ===== */
+.screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+.name-overlay{z-index:200;background:rgba(15,23,42,.55)}
+.priority-overlay{z-index:190;background:rgba(15,23,42,.6);overflow-y:auto;align-items:flex-start;padding:16px 0}
+.waiting-overlay{z-index:80;top:calc(var(--hh) + env(safe-area-inset-top));background:var(--bg);flex-direction:column;justify-content:flex-start;overflow-y:auto;padding:10vh 20px 24px;text-align:center}
+.wheel-overlay{z-index:95;flex-direction:column;background:#0f1117;animation:alertPulse 1.6s ease-in-out infinite alternate}
+@keyframes alertPulse{from{background:#0f1117}to{background:#3a0b12}}
+.zoom-reveal{z-index:97;flex-direction:column;background:#0f1117;animation:zrIn .45s ease-out both;padding:20px;text-align:center}
+@keyframes zrIn{0%{transform:scale(.2);opacity:0}100%{transform:scale(1);opacity:1}}
+.result-overlay{z-index:100;align-items:stretch;background:var(--bg2)}
+.gameover-overlay{z-index:100;align-items:stretch;background:var(--bg2)}
+.eliminated-overlay{z-index:150;flex-direction:column;background:linear-gradient(135deg,#7f1d1d,#991b1b);padding:24px;text-align:center}
+.round-intro-overlay{z-index:180;background:var(--bg);padding:16px}
 
-/* ===== OVERLAYS (consistent fade) ===== */
-.overlay{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45);backdrop-filter:blur(8px);transition:opacity .3s ease}
-.overlay.hidden{opacity:0;pointer-events:none}
-.priority-overlay{position:fixed;inset:0;z-index:190;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5);backdrop-filter:blur(12px);transition:opacity .3s ease}
-.priority-overlay.hidden{opacity:0;pointer-events:none}
-.name-overlay{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5);backdrop-filter:blur(12px);transition:opacity .3s ease}
-.name-overlay.hidden{opacity:0;pointer-events:none}
-.waiting-overlay{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(255,255,255,.85);backdrop-filter:blur(4px);transition:opacity .3s ease}
-.waiting-overlay.hidden{opacity:0;pointer-events:none}
-.result-overlay{position:fixed;inset:0;z-index:100;display:flex;align-items:stretch;justify-content:center;background:#0f1117;transition:opacity .3s ease}
-.result-overlay.hidden{opacity:0;pointer-events:none}
-.wheel-overlay{position:fixed;inset:0;z-index:95;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,0,.5);backdrop-filter:blur(8px);animation:alertPulse 2s ease-in-out infinite alternate;transition:opacity .3s ease}
-.wheel-overlay.hidden{opacity:0;pointer-events:none}
-.zoom-reveal{position:fixed;inset:0;z-index:97;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,0,.88);animation:zrIn .5s ease-out both}
-.zoom-reveal.hidden{display:none}
-.zoom-reveal.out{animation:zrOut .3s ease-in both}
-@keyframes zrIn{0%{transform:scale(.15);opacity:0}100%{transform:scale(1);opacity:1}}
-@keyframes zrOut{0%{transform:scale(1);opacity:1}100%{transform:scale(1.5);opacity:0}}
-@keyframes alertPulse{0%{background:rgba(0,0,0,.5)}100%{background:rgba(160,0,0,.7)}}
+/* ===== JOIN ===== */
+.name-card{background:var(--bg2);border-radius:var(--radius);padding:28px 20px;box-shadow:var(--shadow-lg);text-align:center;max-width:380px;width:92%}
+.name-card h2{font-size:24px;font-weight:900;margin-bottom:6px}
+.name-card p{color:var(--text2);font-size:15px;margin-bottom:18px;line-height:1.45}
+.name-input,.code-input{width:100%;padding:14px 16px;font-size:17px;font-weight:600;border:2px solid var(--border);border-radius:var(--radius-sm);outline:none;text-align:center;font-family:inherit;min-height:48px}
+.name-input:focus,.code-input:focus{border-color:var(--accent)}
+.code-input{margin-bottom:10px;letter-spacing:4px}
+.code-input::placeholder{letter-spacing:0}
+.join-error{color:#b91c1c;background:var(--red-light);border-radius:var(--radius-sm);font-size:14px;font-weight:600;margin-top:10px;padding:10px 12px;line-height:1.4}
+.join-error.info{color:var(--orange-dark);background:var(--orange-light)}
+.name-sub-btn{margin-top:14px;width:100%;padding:14px;font-size:17px;font-weight:700;border-radius:var(--radius-sm);background:linear-gradient(135deg,var(--accent),var(--purple));color:#fff;min-height:52px}
+.connecting{color:var(--text3);font-size:13px;margin-top:10px}
 
-/* ===== INTRO / ONBOARDING ===== */
-#gameover-overlay .intro{width:100%;max-width:none;padding:20px 14px;border-radius:0;max-height:100vh;max-height:100dvh}
-.intro{max-width:800px;width:92%;background:var(--bg2);border-radius:var(--radius);padding:24px 16px;box-shadow:var(--shadow-lg);max-height:90vh;max-height:90dvh;overflow-y:auto}
-.intro h2{font-size:20px;font-weight:800;margin-bottom:16px;text-align:center}
-.intro-page{display:none}
-.intro-page.active{display:block}
-.intro-grid{display:grid;grid-template-columns:1fr;gap:10px;margin-bottom:20px}
-.intro-item{background:var(--bg3);border-radius:var(--radius-sm);padding:14px;display:flex;align-items:center;gap:12px}
-.intro-item .icon{font-size:22px}
-.intro-item .name{font-weight:700;font-size:15px}
-.intro-item .counters{font-size:14px;color:var(--text3);margin-top:2px}
-.intro-nav{display:flex;justify-content:center;gap:10px;margin-top:8px}
-.intro-btn{padding:14px 28px;border-radius:var(--radius-sm);font-weight:700;font-size:15px;transition:all .15s;min-height:48px}
-.intro-btn.primary{background:linear-gradient(135deg,var(--accent),var(--purple));color:#fff}
-.intro-btn.primary:active{transform:scale(.97)}
-.intro-btn.secondary{background:var(--bg3);color:var(--text2);border:1px solid var(--border)}
-
-/* ===== PRIORITY ===== */
-.priority-card{background:var(--bg2);border-radius:var(--radius);padding:24px 16px;box-shadow:var(--shadow-lg);text-align:center;max-width:400px;width:92%}
-.priority-card h2{font-size:22px;font-weight:800;margin-bottom:8px;color:var(--text)}
-.priority-card .p-intro{color:var(--text2);font-size:15px;margin-bottom:4px;line-height:1.5}
-.p-timer{font-size:34px;font-weight:900;font-variant-numeric:tabular-nums;margin:2px 0 10px;color:var(--text)}
-.p-timer small{display:block;font-size:11px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:var(--text3);margin-bottom:2px}
-.p-timer.hidden{display:none}
+/* ===== PRIORITIES ===== */
+.priority-card{background:var(--bg2);border-radius:var(--radius);padding:20px 16px;box-shadow:var(--shadow-lg);text-align:center;max-width:400px;width:92%;margin:auto}
+.priority-card h2{font-size:22px;font-weight:900;margin-bottom:6px}
+.p-timer{font-size:30px;font-weight:900;font-variant-numeric:tabular-nums;margin:2px 0 8px}
+.p-timer small{display:block;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--text3)}
 .p-timer.warning{color:var(--orange)}
 .p-timer.danger{color:var(--red)}
-.p-caption{color:var(--text3);font-size:14px;margin-bottom:16px;font-weight:500}
-.priority-clear{background:transparent;border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 16px;font-size:14px;font-weight:600;color:var(--text3);cursor:pointer;transition:all .15s;margin-bottom:10px;width:100%;min-height:44px}
-.priority-clear:active{color:var(--red);border-color:var(--red);background:var(--red-light)}
-.priority-clear.hidden{display:none}
-#priority-list{display:flex;flex-direction:column;gap:8px;margin-bottom:20px}
-.priority-item{background:var(--bg3);border:2px solid var(--border);border-radius:var(--radius-sm);padding:16px;display:flex;align-items:center;gap:14px;transition:all .15s;user-select:none;cursor:pointer;min-height:56px}
-.priority-item .p-icon{font-size:24px;width:32px;flex-shrink:0}
-.priority-item .p-name{flex:1;font-weight:700;font-size:17px;text-align:left}
-.priority-item .p-rank{font-size:20px;font-weight:900;color:var(--accent);width:36px;text-align:center;flex-shrink:0}
+.p-why{color:var(--text2);font-size:13.5px;line-height:1.45;margin-bottom:12px}
+.p-why b{color:var(--text)}
+#priority-list{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.priority-item{background:var(--bg3);border:2px solid var(--border);border-radius:var(--radius-sm);padding:12px;display:flex;align-items:center;gap:12px;user-select:none;cursor:pointer;text-align:left;min-height:62px}
+.priority-item .p-icon{font-size:24px;width:30px;flex-shrink:0}
+.priority-item .p-text{flex:1;min-width:0}
+.priority-item .p-name{display:block;font-weight:800;font-size:16px}
+.priority-item .p-covers{display:block;font-size:12px;color:var(--text2);line-height:1.35;margin-top:2px}
+.priority-item .p-rank{font-size:18px;font-weight:900;color:var(--accent);width:36px;text-align:center;flex-shrink:0}
 .priority-item.selected{background:var(--accent-light);border-color:var(--accent)}
-.priority-sub-btn{width:100%;padding:16px;font-size:17px;font-weight:700;border-radius:var(--radius-sm);background:linear-gradient(135deg,var(--accent),var(--purple));color:#fff;transition:all .15s;min-height:52px}
-.priority-sub-btn:active{transform:scale(.97)}
-.priority-sub-btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.priority-clear{background:transparent;border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 16px;font-size:14px;font-weight:600;color:var(--text3);margin-bottom:10px;width:100%;min-height:42px}
+.priority-sub-btn{width:100%;padding:15px;font-size:17px;font-weight:800;border-radius:var(--radius-sm);background:linear-gradient(135deg,var(--accent),var(--purple));color:#fff;min-height:52px}
+.priority-sub-btn:disabled{opacity:.4;cursor:not-allowed}
 
 /* ===== WAITING ===== */
-.waiting-overlay .wo-icon{font-size:48px;margin-bottom:16px;animation:waitPulse 2s ease-in-out infinite;display:inline-block}
-@keyframes waitPulse{0%{transform:scale(.9);opacity:.6}50%{transform:scale(1.1);opacity:1}100%{transform:scale(.9);opacity:.6}}
-.waiting-overlay .wo-text{font-size:18px;font-weight:700;color:var(--text2)}
-.waiting-overlay .wo-sub{font-size:15px;color:var(--text3);margin-top:8px}
-.wo-picks{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:18px;max-width:360px}
-.wo-pick{background:#fff;border:1px solid var(--border);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700}
+.wo-icon{font-size:48px;margin-bottom:12px}
+.wo-text{font-size:21px;font-weight:800}
+.wo-sub{font-size:15px;color:var(--text2);margin-top:8px;max-width:340px;line-height:1.5}
+.wo-timer{margin-top:14px}
+.wo-how{margin-top:20px;width:100%;max-width:340px;display:flex;flex-direction:column;gap:8px;text-align:left}
+.wo-how div{display:flex;gap:10px;align-items:flex-start;background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:11px 12px;font-size:14px;color:var(--text2);line-height:1.4}
+.wo-how i{flex-shrink:0;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font-style:normal;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.wo-picks-label{margin-top:20px;font-size:12px;font-weight:700;color:var(--text3);letter-spacing:.06em;text-transform:uppercase}
+.wo-picks{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:8px;max-width:360px}
+.wo-pick{background:var(--bg2);border:1px solid var(--border);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700}
 
-/* ===== WHEEL / SPINNING ===== */
-.wheel-spinner{text-align:center}
+/* ===== SPIN & ATTACK ===== */
+.wheel-label{color:#fff;font-size:22px;font-weight:800;margin-bottom:20px;text-align:center}
 .ws-icon{font-size:64px;animation:wsSpin 1.5s ease-in-out infinite}
-@keyframes wsSpin{0%{transform:rotate(0deg) scale(1)}50%{transform:rotate(180deg) scale(1.15)}100%{transform:rotate(360deg) scale(1)}}
-.ws-text{color:rgba(255,255,255,.8);font-size:17px;font-weight:600;margin-top:20px}
-.ws-sub{color:rgba(255,255,255,.5);font-size:15px;margin-top:8px}
-.wheel-label{color:#fff;font-size:20px;font-weight:700;margin-bottom:20px;text-align:center}
-
-/* ===== ZOOM REVEAL ===== */
-.zr-content{text-align:center}
+@keyframes wsSpin{0%{transform:rotate(0) scale(1)}50%{transform:rotate(180deg) scale(1.15)}100%{transform:rotate(360deg) scale(1)}}
+.ws-text{color:rgba(255,255,255,.75);font-size:16px;font-weight:600;margin-top:20px;text-align:center}
 .zr-icon{font-size:80px;margin-bottom:12px}
 .zr-name{font-size:32px;font-weight:900;color:#fff}
-.zr-plain{font-size:18px;font-weight:600;color:#fff;margin-top:14px;max-width:420px;text-align:center;line-height:1.4;padding:0 20px}
-.zr-example{font-size:16px;color:rgba(255,255,255,.7);margin-top:10px;max-width:500px;text-align:center;font-style:italic;padding:0 16px}
+.zr-plain{font-size:18px;font-weight:600;color:#fff;margin-top:14px;max-width:420px;line-height:1.45}
+.zr-example{font-size:15px;color:rgba(255,255,255,.7);margin-top:12px;max-width:440px;font-style:italic;line-height:1.45}
 
-/* ===== RESULT CARD ===== */
-.result-card{width:100%;max-width:none;background:var(--bg2);border-radius:0;padding:max(24px,env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom));box-shadow:none;text-align:center;overflow-y:auto}
-.result-title,.result-sub{display:none}
-@keyframes slideUp{0%{transform:translateY(100%)}100%{transform:translateY(0)}}
-.result-title{font-size:22px;font-weight:900;margin-bottom:4px}
-.result-sub{font-size:16px;color:var(--text3);margin-bottom:20px}
-.verdict{padding:20px 14px;border-radius:var(--radius-sm);margin-bottom:20px}
+/* ===== RESULT ===== */
+.result-card{width:100%;max-width:560px;margin:0 auto;overflow-y:auto;padding:calc(16px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom));text-align:center}
+.r-round{font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--text3);margin-bottom:10px}
+.verdict{padding:16px 14px;border-radius:var(--radius-sm);margin-bottom:12px}
 .verdict.blocked{background:var(--green-light);border:1px solid var(--green)}
 .verdict.breached{background:var(--red-light);border:1px solid var(--red)}
-.verdict .v-icon{font-size:48px;margin-bottom:8px}
-.verdict .v-label{font-size:36px;font-weight:900;letter-spacing:1px}
-.verdict.blocked .v-label{color:var(--green)}
-.verdict.breached .v-label{color:var(--red)}
-.verdict .v-detail{font-size:16px;margin-top:6px;color:var(--text2)}
-.verdict .v-prevent{font-size:15px;margin-top:10px;color:var(--orange);font-weight:600}
-.attack-info{background:var(--bg3);border-radius:var(--radius-sm);padding:14px;margin-bottom:16px;text-align:left}
-.attack-info .a-header{display:flex;align-items:center;gap:10px}
-.attack-info .a-icon{font-size:32px}
-.attack-info .a-name{font-weight:700;font-size:18px}
-.attack-info .a-desc{font-size:15px;color:var(--text2)}
-.budget-impact{display:flex;justify-content:space-around;margin:16px 0}
-.budget-item{text-align:center}
-.budget-item .label{font-size:14px;color:var(--text3);font-weight:500;margin-bottom:2px}
-.budget-item .value{font-size:24px;font-weight:900}
-.budget-item .value.negative{color:var(--red)}
-.budget-item .value.positive{color:var(--green)}
-.defences-deployed{margin-bottom:16px}
-.defences-deployed .dd-label{font-size:14px;color:var(--text3);font-weight:600;margin-bottom:8px;letter-spacing:1px}
-.defences-deployed .dd-list{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
-.defences-deployed .dd-item{background:var(--accent-light);color:var(--accent);padding:8px 14px;border-radius:20px;font-size:14px;font-weight:600}
-.defences-deployed .dd-item.glow{background:var(--green-light);color:var(--green);box-shadow:0 0 16px rgba(16,185,129,.5);animation:glowPulse 1.2s ease-in-out infinite alternate}
-.defences-deployed .dd-item.would-help{background:var(--red-light);color:var(--red);border:1px solid var(--red)}
-@keyframes glowPulse{0%{box-shadow:0 0 8px rgba(16,185,129,.3)}100%{box-shadow:0 0 20px rgba(16,185,129,.7)}}
-.result-btn{padding:16px 40px;border-radius:var(--radius-sm);font-size:17px;font-weight:700;background:linear-gradient(135deg,var(--accent),var(--purple));color:#fff;transition:all .15s;width:100%;min-height:52px}
-.result-btn:active{transform:scale(.97)}
+.v-icon{font-size:40px}
+.v-label{font-size:32px;font-weight:900;letter-spacing:.5px}
+.verdict.blocked .v-label{color:var(--green-dark)}
+.verdict.breached .v-label{color:#dc2626}
+.v-detail{font-size:15px;margin-top:4px;color:var(--text);line-height:1.45}
+.v-prevent{font-size:14px;margin-top:8px;color:var(--orange-dark);font-weight:700}
+.attack-info{display:flex;align-items:center;gap:12px;background:var(--bg3);border-radius:var(--radius-sm);padding:12px 14px;text-align:left}
+.attack-info .a-icon{font-size:30px}
+.attack-info .a-name{font-weight:800;font-size:16px}
+.attack-info .a-desc{font-size:13.5px;color:var(--text2);line-height:1.4}
+.r-room{margin:12px 0 4px;font-size:14px;font-weight:700;color:var(--text2)}
+.r-bar{height:8px;border-radius:4px;background:var(--red-light);overflow:hidden;margin-top:6px}
+.r-bar i{display:block;height:100%;background:var(--green)}
+.r-stops{text-align:left;margin:12px 0 16px}
+.r-stops-label{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--text3)}
+.r-stop{display:flex;gap:10px;margin-top:8px;border:2px solid var(--border);border-radius:12px;padding:10px 12px}
+.r-stop.mine{border-color:var(--green);background:var(--green-light)}
+.r-stop .i{font-size:22px;line-height:1.2}
+.r-stop b{display:block;font-size:14.5px}
+.r-stop b em{font-style:normal;font-size:11px;font-weight:800;color:var(--green-dark);margin-left:6px;white-space:nowrap}
+.r-stop span{display:block;font-size:12.5px;color:var(--text2);line-height:1.4}
+.result-btn{width:100%;min-height:52px;border-radius:var(--radius-sm);font-size:17px;font-weight:800;background:linear-gradient(135deg,var(--accent),var(--purple));color:#fff}
 
 /* ===== GAME OVER ===== */
-.game-over{text-align:center}
-.game-over h2{font-size:28px;font-weight:900;margin-bottom:6px}
-.game-over .go-sub{font-size:15px;color:var(--text2);margin-bottom:20px}
-.go-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:24px}
-.go-stat{background:var(--bg3);border-radius:var(--radius-sm);padding:14px 8px}
-.go-stat .label{font-size:13px;color:var(--text3);font-weight:600;letter-spacing:.5px;margin-bottom:4px}
-.go-stat .value{font-size:24px;font-weight:900}
-.go-stat .value.green{color:var(--green)}
-.go-stat .value.red{color:var(--red)}
-.go-stat .value.blue{color:var(--accent)}
-.go-def-tags{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-bottom:8px}
-.go-def-tag{background:var(--accent-light);color:var(--accent);padding:4px 10px;border-radius:12px;font-size:13px;font-weight:600}
-.go-section-title{font-size:14px;color:var(--text3);font-weight:600;letter-spacing:1px;margin-bottom:8px;text-transform:uppercase}
-.go-history-row{display:flex;align-items:center;gap:8px;background:var(--bg3);border-radius:var(--radius-sm);padding:10px 12px;margin-bottom:6px;font-size:14px}
-.go-history-row .hr-icon{font-size:18px;width:24px;text-align:center}
-.go-history-row .hr-name{flex:1;font-weight:600;text-align:left;font-size:14px}
-.go-history-row .hr-result{font-size:12px;font-weight:700;padding:3px 10px;border-radius:6px;letter-spacing:.5px}
-.go-history-row .hr-result.blocked{background:var(--green-light);color:var(--green)}
-.go-history-row .hr-result.breached{background:var(--red-light);color:var(--red)}
-.go-top{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:2px}
-.go-rank{font-size:18px;font-weight:800;background:var(--accent);color:#000;padding:4px 12px;border-radius:999px;letter-spacing:.5px}
-.go-meta{font-size:17px;color:var(--text2);margin-bottom:16px;line-height:1.4}
-.go-meta .go-pri{font-weight:700;color:var(--text)}
-.go-meta .go-score{font-weight:700;margin-left:6px}
-.go-meta .go-match{font-size:15px;color:var(--text3);margin-top:4px}
-.go-attacks-section{max-width:none;margin:0 auto;text-align:left}
-.ga-bar{height:7px;border-radius:4px;background:var(--red-light);overflow:hidden;margin:8px 0 4px}
-.ga-bar i{display:block;height:100%;background:var(--green)}
-.ga-room{font-size:13px;color:var(--text3)}
-.ga-chips{margin-top:6px;font-size:13px;color:var(--text3);line-height:1.9}
-.ga-chip{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:6px;background:var(--green-light);color:var(--green);margin:0 4px 0 0;white-space:nowrap}
-.ga-chip.mine{outline:1.5px solid var(--green)}
-.go-room{font-size:14px;color:var(--text2);margin-top:6px;line-height:1.5;text-align:center}
-.go-attack-row{background:var(--bg3);border-radius:var(--radius-sm);padding:12px 14px;margin-bottom:8px;font-size:16px}
-.go-attack-row .go-attack-main{display:flex;align-items:center;gap:8px}
+.game-over{width:100%;max-width:560px;margin:0 auto;overflow-y:auto;padding:calc(18px + env(safe-area-inset-top)) 14px calc(28px + env(safe-area-inset-bottom));text-align:center}
+.go-rank{display:inline-block;background:var(--accent);color:#fff;font-size:15px;font-weight:800;padding:5px 14px;border-radius:999px}
+.go-title{font-size:27px;font-weight:900;margin:10px 0 8px}
+.go-award{display:inline-block;font-size:15px;font-weight:800;padding:6px 16px;border-radius:999px;border:1px solid}
+.go-award.Gold{background:#fef3c7;color:#92400e;border-color:#f59e0b}
+.go-award.Silver{background:#f1f5f9;color:#334155;border-color:#94a3b8}
+.go-award.Bronze{background:#fbeee4;color:#7c2d12;border-color:#cd7f32}
+.go-score{margin:14px 0;background:var(--bg3);border-radius:var(--radius-sm);padding:14px;text-align:left}
+.go-score-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.go-score-top span{font-size:14px;font-weight:700;color:var(--text2)}
+.go-score-top b{font-size:34px;font-weight:900;font-variant-numeric:tabular-nums}
+.go-part{margin-top:10px}
+.go-part-top{display:flex;justify-content:space-between;font-size:14px;font-weight:700}
+.go-part-bar{height:7px;border-radius:4px;background:var(--border);overflow:hidden;margin:5px 0 4px}
+.go-part-bar i{display:block;height:100%;background:var(--accent)}
+.go-part p{font-size:12.5px;color:var(--text3);line-height:1.4}
+.go-formula{font-size:12px;color:var(--text3);margin-top:10px}
+.go-section-title{font-size:13px;color:var(--text3);font-weight:700;letter-spacing:.08em;margin:4px 0 8px;text-transform:uppercase;text-align:left}
+.go-attack-row{background:var(--bg3);border-radius:var(--radius-sm);padding:12px 14px;margin-bottom:8px;text-align:left}
+.go-attack-main{display:flex;align-items:center;gap:8px}
 .ga-icon{font-size:20px}
 .ga-name{flex:1;font-weight:700}
-.ga-result{font-size:13px;padding:3px 10px;border-radius:6px;font-weight:700;letter-spacing:.5px}
-.ga-result.blocked{background:var(--green-light);color:var(--green)}
-.ga-result.breached{background:var(--red-light);color:var(--red)}
-.ga-detail{font-size:14px;color:var(--text3);margin-top:4px;padding-left:28px}
+.ga-result{font-size:12px;padding:3px 10px;border-radius:6px;font-weight:800;letter-spacing:.4px}
+.ga-result.blocked{background:var(--green-light);color:var(--green-dark)}
+.ga-result.breached{background:var(--red-light);color:#b91c1c}
+.ga-bar{height:7px;border-radius:4px;background:var(--red-light);overflow:hidden;margin:8px 0 4px}
+.ga-bar i{display:block;height:100%;background:var(--green)}
+.ga-room{font-size:12.5px;color:var(--text3)}
+.ga-chips{margin-top:6px;font-size:12.5px;color:var(--text3);line-height:2.15}
+.ga-chip{display:inline-block;font-size:12px;font-weight:600;line-height:1.55;padding:1px 8px;border-radius:6px;background:var(--green-light);color:var(--green-dark);margin:0 4px 0 0;white-space:nowrap}
+.ga-chip.mine{outline:1.5px solid var(--green)}
+.go-room{font-size:14px;color:var(--text2);margin-top:6px;line-height:1.5}
+.go-thanks{color:var(--text3);font-size:14px;margin-top:18px}
 
-/* ===== NAME / JOIN ===== */
-.name-card{background:var(--bg2);border-radius:var(--radius);padding:28px 20px;box-shadow:var(--shadow-lg);text-align:center;max-width:380px;width:92%}
-.name-card h2{font-size:24px;font-weight:900;margin-bottom:6px;color:var(--text)}
-.name-card p{color:var(--text2);font-size:15px;margin-bottom:20px}
-.name-input,.code-input{width:100%;padding:14px 16px;font-size:17px;font-weight:600;border:2px solid var(--border);border-radius:var(--radius-sm);outline:none;text-align:center;font-family:inherit;transition:border-color .2s;min-height:48px}
-.name-input:focus,.code-input:focus{border-color:var(--accent)}
-.code-input{margin-bottom:10px}
-.join-error{color:var(--red);font-size:14px;font-weight:600;margin-top:8px;text-align:center}
-.join-error.hidden{display:none}
-.name-card .name-sub-btn{margin-top:14px;width:100%;padding:14px;font-size:17px;font-weight:700;border-radius:var(--radius-sm);background:linear-gradient(135deg,var(--accent),var(--purple));color:#fff;min-height:52px}
-.name-card .name-sub-btn:active{transform:scale(.97)}
-.name-card .connecting{color:var(--text3);font-size:14px;margin-top:10px}
-.wait-selected{position:fixed;bottom:20px;left:16px;right:16px;z-index:60;background:var(--green-light);border:2px solid var(--green);border-radius:var(--radius-sm);padding:16px;text-align:center;transform:translateY(120%);transition:transform .3s ease;pointer-events:none}
-.wait-selected.show{transform:translateY(0)}
-.wait-selected .ws-label{font-size:16px;font-weight:700;color:var(--green)}
-.wait-selected .ws-sub{font-size:14px;color:var(--text2);margin-top:4px}
-.eliminated-overlay{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(135deg,#7f1d1d,#991b1b);transition:opacity .3s ease}
-.eliminated-overlay.hidden{opacity:0;pointer-events:none}
-.eliminated-overlay .eo-icon{font-size:72px;margin-bottom:16px}
-.eliminated-overlay .eo-title{font-size:36px;font-weight:900;color:#fff;letter-spacing:4px;text-transform:uppercase}
-.eliminated-overlay .eo-sub{font-size:18px;color:rgba(255,255,255,.7);margin-top:8px}
-.eliminated-overlay .eo-budget{font-size:16px;color:rgba(255,255,255,.5);margin-top:16px}
-.round-intro-overlay{position:fixed;inset:0;z-index:180;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .3s ease}
-.round-intro-overlay.hidden{opacity:0;pointer-events:none}
-.ri-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:48px 56px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:16px;animation:slideUp .3s ease-out}
-.ri-round{font-size:18px;font-weight:700;letter-spacing:4px;text-transform:uppercase;color:var(--accent2)}
-.ri-icon{font-size:80px}
-.ri-title{font-size:36px;font-weight:900;color:var(--text)}
-.ri-sub{font-size:20px;color:var(--text3);max-width:400px;line-height:1.5}
-.ri-btn{margin-top:12px;padding:16px 56px;border:none;border-radius:var(--radius-sm);font-size:20px;font-weight:700;background:linear-gradient(135deg,var(--accent),var(--purple));color:#fff;cursor:pointer;transition:transform .15s}
-.ri-btn:active{transform:scale(.97)}
+/* ===== ELIMINATED ===== */
+.eo-icon{font-size:72px;margin-bottom:16px}
+.eo-title{font-size:30px;font-weight:900;color:#fff;letter-spacing:2px;text-transform:uppercase}
+.eo-sub{font-size:17px;color:rgba(255,255,255,.8);margin-top:10px;line-height:1.5}
+
+/* ===== ROUND INTRO ===== */
+.ri-card{background:var(--card);border:1px solid var(--border);border-radius:22px;padding:32px 22px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px;box-shadow:var(--shadow-lg);width:100%;max-width:420px}
+.ri-round{font-size:14px;font-weight:800;letter-spacing:.3em;text-transform:uppercase;color:var(--accent2)}
+.ri-icon{font-size:64px}
+.ri-title{font-size:30px;font-weight:900;line-height:1.2}
+.ri-sub{font-size:16px;color:var(--text2);line-height:1.5}
+.ri-clock{font-size:14px;color:var(--text2);background:var(--bg3);border:1px solid var(--border);border-radius:999px;padding:6px 14px}
+.ri-clock b{font-variant-numeric:tabular-nums;color:var(--text)}
+.ri-btn{margin-top:6px;width:100%;padding:15px;border-radius:12px;font-size:18px;font-weight:800;background:linear-gradient(135deg,var(--accent),var(--purple));color:#fff}
+
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (max-width:360px){.header h1{display:none}}
 </style>
 </head>
 <body>
-<div class="header">
+<header class="header">
   <h1>DAY ZERO</h1>
   <div class="header-right">
-    <div class="header-budget"><span class="label">ICO Budget</span><span class="amount ok" id="header-budget">£200,000</span></div>
+    <div class="header-budget hidden" id="header-budget-box"><span class="label">Budget</span><span class="amount ok" id="header-budget"></span></div>
     <div class="header-timer hidden" id="header-timer">02:00</div>
-    <div class="round-badge" id="round-badge">ROUND 1</div>
-    <div class="conn-dot" id="conn-dot"></div>
+    <div class="round-badge hidden" id="round-badge">Lobby</div>
+    <div class="conn-dot" id="conn-dot" title="Connection"></div>
+  </div>
+</header>
+
+<div class="banner net-banner hidden" id="net-banner" role="status">Connection lost. Reconnecting…</div>
+<div class="banner pause-banner hidden" id="pause-banner" role="status">⏸ Paused by the host</div>
+<div class="toast hidden" id="toast" role="status"></div>
+
+<main class="main" id="main">
+  <div class="sel-head">
+    <div class="sel-top"><span class="sel-title" id="sel-title">Pick your defences</span><span class="sel-count" id="selection-counter"></span></div>
+    <div class="sel-pri" id="sel-pri"></div>
+  </div>
+  <div class="deployed hidden" id="deployed"></div>
+  <div class="defence-grid" id="defence-grid"></div>
+</main>
+
+<div class="lock-bar hidden" id="lock-bar">
+  <div class="lb-inner">
+    <div class="lb-label">Your defences protect</div>
+    <div class="lb-cover" id="lb-cover"></div>
+    <div class="lb-warn hidden" id="lb-warn"></div>
+    <button class="lb-btn" id="lb-btn" disabled>Pick 2 more</button>
+    <div class="lb-note" id="lb-note"></div>
   </div>
 </div>
-<div class="main">
-  <div class="round-title" id="round-title"></div>
-  <div class="round-sub" id="round-sub"></div>
-  <div class="selection-counter" id="selection-counter"></div>
-  <div class="defence-grid" id="defence-grid" style="display:none"></div>
-  <div class="timer-section" id="timer-section" style="display:none">
-    <div class="timer-display" id="timer-display">02:00</div>
-  </div>
-</div>
-<div class="status-bar">
-  <div class="status-left"><div class="status-dot"></div><span class="status-text" id="status-text">System Active</span></div>
-  <div class="status-budget"><span class="label">ICO Budget</span><span class="amount ok" id="status-budget">£200,000</span></div>
-</div>
-<div class="name-overlay" id="name-overlay">
+
+<div class="screen name-overlay" id="name-overlay">
   <div class="name-card">
     <h2>Day Zero</h2>
-    <p>Enter your callsign to join the session</p>
-    <input class="code-input" id="code-input" type="text" placeholder="Session code" maxlength="3" inputmode="numeric" pattern="[0-9]*">
-    <input class="name-input" id="name-input" type="text" placeholder="Your name" maxlength="20">
-    <button class="name-sub-btn" id="name-sub-btn">Join Game</button>
-    <div class="join-error hidden" id="join-error"></div>
-    <div class="connecting" id="connecting-msg">Connecting to server...</div>
+    <p>Enter the code on the big screen, then your name.</p>
+    <input class="code-input" id="code-input" type="text" placeholder="3-digit code" aria-label="3-digit code" maxlength="3" inputmode="numeric" pattern="[0-9]*" autocomplete="off">
+    <input class="name-input" id="name-input" type="text" placeholder="Your name" aria-label="Your name" maxlength="20" autocomplete="nickname">
+    <button class="name-sub-btn" id="name-sub-btn">Join game</button>
+    <div class="join-error hidden" id="join-error" role="alert"></div>
+    <div class="connecting" id="connecting-msg">Connecting…</div>
   </div>
 </div>
 
-<div class="priority-overlay hidden" id="priority-overlay">
+<div class="screen priority-overlay hidden" id="priority-overlay">
   <div class="priority-card">
-    <h2>Your Priority</h2>
-    <div class="p-timer" id="p-timer"><small>Round 1 starts in</small><span id="p-timer-val">02:00</span></div>
-    <p class="p-intro">What is your first priority for the function of your organisation?</p>
-    <p class="p-caption">Tap each item in order of importance — first tap is 1st priority</p>
+    <h2>What matters most?</h2>
+    <div class="p-timer" id="p-timer"><small id="p-timer-label">Round 1 starts in</small><span id="p-timer-val">02:00</span></div>
+    <p class="p-why">Tap in order of importance. Your ranking is <b>75% of your score</b>: blocking an attack on your <b>1st</b> priority counts three times as much as on your 3rd.</p>
     <div id="priority-list"></div>
-    <button class="priority-clear hidden" id="priority-clear">Clear Selection</button>
-    <button class="priority-sub-btn" id="priority-sub-btn" disabled>Submit Priority</button>
+    <button class="priority-clear hidden" id="priority-clear">Start again</button>
+    <button class="priority-sub-btn" id="priority-sub-btn" disabled>Save priorities</button>
   </div>
 </div>
 
-<div class="waiting-overlay hidden" id="waiting-overlay">
-  <div class="wo-icon">⏳</div>
-  <div class="wo-text" id="wo-text">Waiting for next round...</div>
-  <div class="wo-sub" id="wo-sub">The dashboard operator will start the next round shortly</div>
-  <div class="p-timer hidden" id="wo-timer"><small>Round 1 starts in</small><span id="wo-timer-val">02:00</span></div>
+<div class="screen waiting-overlay hidden" id="waiting-overlay">
+  <div class="wo-icon" id="wo-icon">⏳</div>
+  <div class="wo-text" id="wo-text"></div>
+  <div class="wo-sub" id="wo-sub"></div>
+  <div class="p-timer wo-timer hidden" id="wo-timer"><small>Round 1 starts in</small><span id="wo-timer-val">02:00</span></div>
+  <div class="wo-how hidden" id="wo-how">
+    <div><i>1</i><span><b>Rank what matters:</b> Money, Data or Services.</span></div>
+    <div><i>2</i><span><b>Pick defences</b> each round. They stay in place.</span></div>
+    <div><i>3</i><span><b>Block the attacks.</b> You have three lives: each breach costs £100,000.</span></div>
+  </div>
+  <div class="wo-picks-label hidden" id="wo-picks-label">Your defences</div>
   <div class="wo-picks" id="wo-picks"></div>
 </div>
-<div class="wheel-overlay hidden" id="wheel-overlay">
-  <div class="wheel-label" id="wheel-label">Incoming Attack...</div>
-  <div class="wheel-spinner" id="wheel-spinner">
-    <div class="ws-icon">🛡️</div>
-    <div class="ws-text">Scanning for threats...</div>
-    <div class="ws-sub">Analysing attack vector</div>
-  </div>
-</div>
-<div class="zoom-reveal hidden" id="zoom-reveal">
-  <div class="zr-content"><div class="zr-icon" id="zr-icon"></div><div class="zr-name" id="zr-name"></div><div class="zr-plain" id="zr-plain"></div><div class="zr-example" id="zr-example"></div></div>
+
+<div class="screen wheel-overlay hidden" id="wheel-overlay">
+  <div class="wheel-label">Incoming attack…</div>
+  <div class="ws-icon">🛡️</div>
+  <div class="ws-text">Watch the big screen</div>
 </div>
 
-<div class="result-overlay hidden" id="result-overlay">
-  <div class="result-card">
-    <div class="result-title" id="result-title"></div>
-    <div class="result-sub" id="result-sub"></div>
-    <div class="verdict" id="verdict"><div class="v-icon"></div><div class="v-label"></div><div class="v-detail"></div><div class="v-prevent" style="display:none"></div></div>
-    <div class="attack-info"><div class="a-header"><div class="a-icon" id="a-icon">🔓</div><div><div class="a-name" id="a-name">Attack Name</div><div class="a-desc" id="a-desc">Description</div></div></div></div>
-    <div class="budget-impact">
-      <div class="budget-item"><div class="label">Fine</div><div class="value" id="bi-impact">£0</div></div>
-      <div class="budget-item"><div class="label">ICO Budget Remaining</div><div class="value" id="bi-remaining">£200,000</div></div>
-    </div>
-    <div class="defences-deployed"><div class="dd-label">ACTIVE DEFENCES</div><div class="dd-list" id="dd-list"></div></div>
-    <button class="result-btn" id="result-btn">Close</button>
-  </div>
+<div class="screen zoom-reveal hidden" id="zoom-reveal">
+  <div class="zr-icon" id="zr-icon"></div>
+  <div class="zr-name" id="zr-name"></div>
+  <div class="zr-plain" id="zr-plain"></div>
+  <div class="zr-example" id="zr-example"></div>
 </div>
-<div class="overlay hidden" id="gameover-overlay">
-  <div class="intro game-over">
-    <div class="go-top">
-      <div class="go-rank" id="go-rank"></div>
-      <h2 id="go-title">Game Over</h2>
-    </div>
-    <div class="go-meta" id="go-meta"></div>
-    <div class="go-attacks-section">
-      <div class="go-section-title">Round by round</div>
-      <div id="go-attacks-list"></div>
-      <div class="go-room" id="go-room"></div>
-    </div>
-    <div class="waiting-text" style="color:var(--text3);font-size:14px;margin-top:20px">Game session ended — thank you for playing!</div>
+
+<div class="screen result-overlay hidden" id="result-overlay">
+  <div class="result-card" id="result-card">
+    <div class="r-round" id="r-round"></div>
+    <div class="verdict" id="verdict"><div class="v-icon" id="v-icon"></div><div class="v-label" id="v-label"></div><div class="v-detail" id="v-detail"></div><div class="v-prevent hidden" id="v-prevent"></div></div>
+    <div class="attack-info"><div class="a-icon" id="a-icon"></div><div><div class="a-name" id="a-name"></div><div class="a-desc" id="a-desc"></div></div></div>
+    <div class="r-room" id="r-room"></div>
+    <div class="r-stops" id="r-stops"></div>
+    <button class="result-btn" id="result-btn">Continue</button>
   </div>
 </div>
 
-<div class="wait-selected" id="wait-selected">
-  <div class="ws-label">Defences locked in</div>
-  <div class="ws-sub">Please wait for the round to continue</div>
+<div class="screen gameover-overlay hidden" id="gameover-overlay">
+  <div class="game-over">
+    <div class="go-rank" id="go-rank"></div>
+    <h2 class="go-title" id="go-title"></h2>
+    <div class="go-award" id="go-award"></div>
+    <div class="go-score" id="go-score"></div>
+    <div class="go-section-title">Round by round</div>
+    <div id="go-attacks-list"></div>
+    <div class="go-room" id="go-room"></div>
+    <div class="go-thanks">Thanks for playing.</div>
+  </div>
 </div>
 
-<div class="eliminated-overlay hidden" id="eliminated-overlay">
-  <div class="eo-icon">💀</div>
-  <div class="eo-title">Eliminated</div>
-  <div class="eo-sub">Your systems have been compromised</div>
-  <div class="eo-budget">ICO Budget depleted</div>
+<div class="screen eliminated-overlay hidden" id="eliminated-overlay">
+  <div class="eo-icon">💸</div>
+  <div class="eo-title">Out of budget</div>
+  <div class="eo-sub">Keep watching the big screen.<br>Final results are coming up.</div>
 </div>
-<div class="round-intro-overlay hidden" id="round-intro-overlay">
+
+<div class="screen round-intro-overlay hidden" id="round-intro-overlay">
   <div class="ri-card">
-    <div class="ri-round" id="ri-round">ROUND 1</div>
+    <div class="ri-round" id="ri-round"></div>
     <div class="ri-icon">🛡️</div>
-    <div class="ri-title" id="ri-title">Select 2 defences</div>
-    <div class="ri-sub" id="ri-sub">Choose wisely — once locked in, you cannot change your selection.</div>
-    <button class="ri-btn" id="ri-btn">Got it</button>
+    <div class="ri-title" id="ri-title"></div>
+    <div class="ri-sub" id="ri-sub"></div>
+    <div class="ri-clock">The round clock is running: <b id="ri-timer">02:00</b></div>
+    <button class="ri-btn" id="ri-btn">Choose defences</button>
   </div>
 </div>
 
 <script src="/shared.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-const{ATTACKS,DEFENCES,EFFECTIVENESS,PRIORITY_MAP,PRIORITY_EMOJIS,PRIORITY_ORDER,DEFENCE_PRIORITIES,ATTACK_COST,START_BUDGET,MAX_ROUNDS,DEFAULT_TIMER,SPIN_DURATION}=GAME_DATA;
-const PRIORITY_OPTIONS=[
-  {id:'Money',icon:'💰',name:'Money'},
-  {id:'Data',icon:'💾',name:'Data'},
-  {id:'Maintain Services',icon:'⚙️',name:'Maintain Services'}
-];
+const{ATTACKS,DEFENCES,EFFECTIVENESS,PRIORITY_MAP,PRIORITY_EMOJIS,PRIORITY_ORDER,DEFENCE_PRIORITIES,ATTACK_COST,START_BUDGET,MAX_ROUNDS,SPIN_DURATION}=GAME_DATA;
+const SHORT={'Maintain Services':'Services'};
+const shortName=p=>SHORT[p]||p;
+const attackById=id=>ATTACKS.find(a=>a.id===id)||{id,name:id,icon:'🔓'};
+const defenceById=id=>DEFENCES.find(d=>d.id===id);
+const protects=(id,pr)=>(DEFENCE_PRIORITIES[id]||[]).includes(pr);
+const money=n=>'£'+Number(n||0).toLocaleString('en-GB');
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const formatTime=s=>{s=Math.max(0,s|0);return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`};
 
+/* ---------- state ---------- */
 const socket=io();
-let playerId=null;
-let playerName='';
-let playerCode='';
+let playerId=null,playerName='',playerCode='',rejoinToken='';
 let myData=null;
-let allPlayers=[];
-let currentAttack=null;
-let roundIntroShown=0;
-let rejoinToken='';
+let gs=null;
+let roundRemaining=null,priorityRemaining=null;
+let priorityOrder=[],priorityPending=false,priorityDrawn='';
+let introRound=0;
+let seq={round:0,stage:'done'},seqTimers=[];
+let resultRound=0,resultDrawn='',overDrawn='';
+let autoJoin=false;
+let autoEndAt=null,autoEndTicker=null;
+let tapLock=0;
+const TAP_COOLDOWN_MS=300;
 const SAVE_KEY='dz-rejoin';
 let urlCode='';
-try{urlCode=(new URLSearchParams(window.location.search).get('code')||'').trim().slice(0,3)}catch(e){}
-function saveRejoin(){
-  try{localStorage.setItem(SAVE_KEY,JSON.stringify({code:playerCode,name:playerName,token:rejoinToken}))}catch(e){}
-}
-function loadRejoin(){
-  try{return JSON.parse(localStorage.getItem(SAVE_KEY)||'null')}catch(e){return null}
-}
-function clearRejoin(){
-  rejoinToken='';
-  try{localStorage.removeItem(SAVE_KEY)}catch(e){}
-}
-function showWaitingPicks(){
-  if(!woPicks)return;
-  const ids=[...((myData&&myData.carriedOver)||[]),...((myData&&myData.selected)||[])];
-  woPicks.innerHTML=ids.map(id=>{
-    const d=DEFENCES.find(x=>x.id===id);
-    return d?`<span class="wo-pick">${d.icon} ${d.name}</span>`:'';
-  }).join('');
-}
-let lastGameState=null;
-let revealTimer=null;
-let earlyRevealTimer=null;
+try{urlCode=(new URLSearchParams(location.search).get('code')||'').trim().slice(0,3)}catch(e){}
 
-const connDot=$('conn-dot'),nameOverlay=$('name-overlay'),nameInput=$('name-input'),codeInput=$('code-input'),nameSubBtn=$('name-sub-btn'),joinError=$('join-error'),connMsg=$('connecting-msg');
-const defenceGrid=$('defence-grid'),roundTitle=$('round-title'),roundSub=$('round-sub'),roundBadge=$('round-badge'),selectionCounter=$('selection-counter'),waitSelected=$('wait-selected');
-const timerDisplay=$('timer-display'),timerSection=$('timer-section');
-const headerBudget=$('header-budget'),headerTimer=$('header-timer'),statusText=$('status-text'),statusBudget=$('status-budget');
-const wheelOverlay=$('wheel-overlay'),wheelLabel=$('wheel-label');
-const zoomReveal=$('zoom-reveal'),zrIcon=$('zr-icon'),zrName=$('zr-name'),zrPlain=$('zr-plain'),zrExample=$('zr-example');
-const resultOverlay=$('result-overlay'),resultTitle=$('result-title'),resultSub=$('result-sub'),verdict=$('verdict'),vIcon=verdict.querySelector('.v-icon'),vLabel=verdict.querySelector('.v-label'),vDetail=verdict.querySelector('.v-detail'),vPrevent=verdict.querySelector('.v-prevent');
-const aIcon=$('a-icon'),aName=$('a-name'),aDesc=$('a-desc'),biImpact=$('bi-impact'),biRemaining=$('bi-remaining'),ddList=$('dd-list'),resultBtn=$('result-btn');
-const gameoverOverlay=$('gameover-overlay'),goTitle=$('go-title'),goRank=$('go-rank'),goMeta=$('go-meta'),goAttacksList=$('go-attacks-list');
-const waitingOverlay=$('waiting-overlay'),woText=$('wo-text'),woSub=$('wo-sub'),woPicks=$('wo-picks');
-const eliminatedOverlay=$('eliminated-overlay');
-const roundIntroOverlay=$('round-intro-overlay'),riRound=$('ri-round'),riTitle=$('ri-title'),riSub=$('ri-sub'),riBtn=$('ri-btn');
+function saveRejoin(){try{localStorage.setItem(SAVE_KEY,JSON.stringify({code:playerCode,name:playerName,token:rejoinToken}))}catch(e){}}
+function loadRejoin(){try{return JSON.parse(localStorage.getItem(SAVE_KEY)||'null')}catch(e){return null}}
+function clearRejoin(){rejoinToken='';try{localStorage.removeItem(SAVE_KEY)}catch(e){}}
+
+/* ---------- elements ---------- */
+const nameOverlay=$('name-overlay'),nameInput=$('name-input'),codeInput=$('code-input'),nameSubBtn=$('name-sub-btn'),joinError=$('join-error'),connMsg=$('connecting-msg'),connDot=$('conn-dot');
+const main=$('main'),defenceGrid=$('defence-grid'),lockBar=$('lock-bar'),lbBtn=$('lb-btn');
 const priorityOverlay=$('priority-overlay'),priorityList=$('priority-list'),prioritySubBtn=$('priority-sub-btn'),priorityClear=$('priority-clear');
-const wheelSpinner=$('wheel-spinner');
+const roundIntro=$('round-intro-overlay');
+const SCREENS={name:nameOverlay,priority:priorityOverlay,waiting:$('waiting-overlay'),wheel:$('wheel-overlay'),zoom:$('zoom-reveal'),result:$('result-overlay'),gameover:$('gameover-overlay'),eliminated:$('eliminated-overlay')};
 
+/* ---------- sound & haptics ---------- */
 let audioCtx=null,audioUnlocked=false;
-function ensureAudio(){if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();if(!audioUnlocked){audioUnlocked=true;const src=audioCtx.createBufferSource();src.buffer=audioCtx.createBuffer(1,1,audioCtx.sampleRate);src.connect(audioCtx.destination);src.start();src.stop()}}
-function playSelectBeep(){ensureAudio();if(!audioCtx)return;const t=audioCtx.currentTime;const osc=audioCtx.createOscillator(),g=audioCtx.createGain();osc.connect(g);g.connect(audioCtx.destination);osc.type='triangle';osc.frequency.setValueAtTime(1200,t);osc.frequency.exponentialRampToValueAtTime(600,t+.05);g.gain.setValueAtTime(.4,t);g.gain.exponentialRampToValueAtTime(.001,t+.08);osc.start(t);osc.stop(t+.1)}
-function playBeep(){ensureAudio();if(!audioCtx)return;const t=audioCtx.currentTime;for(let i=0;i<3;i++){const osc=audioCtx.createOscillator(),g=audioCtx.createGain();osc.connect(g);g.connect(audioCtx.destination);osc.type='sine';osc.frequency.setValueAtTime(880,t+i*.25);osc.frequency.setValueAtTime(1100,t+i*.25+.05);g.gain.setValueAtTime(.35,t+i*.25);g.gain.setValueAtTime(.35,t+i*.25+.15);g.gain.exponentialRampToValueAtTime(.001,t+i*.25+.25);osc.start(t+i*.25);osc.stop(t+i*.25+.3)}}
-function playWarningChime(){ensureAudio();if(!audioCtx)return;const t=audioCtx.currentTime;for(let i=0;i<2;i++){const osc=audioCtx.createOscillator(),g=audioCtx.createGain();osc.connect(g);g.connect(audioCtx.destination);osc.type='sine';osc.frequency.setValueAtTime(660,t+i*.3);g.gain.setValueAtTime(.25,t+i*.3);g.gain.exponentialRampToValueAtTime(.001,t+i*.3+.2);osc.start(t+i*.3);osc.stop(t+i*.3+.25)}}
+function ensureAudio(){try{if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();if(!audioUnlocked){audioUnlocked=true;const src=audioCtx.createBufferSource();src.buffer=audioCtx.createBuffer(1,1,audioCtx.sampleRate);src.connect(audioCtx.destination);src.start();src.stop()}}catch(e){}}
+function tone(freq,at,len,gain,type){if(!audioCtx)return;const t=audioCtx.currentTime+at,o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type||'sine';o.frequency.setValueAtTime(freq,t);g.gain.setValueAtTime(gain,t);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g);g.connect(audioCtx.destination);o.start(t);o.stop(t+len+.02)}
+function playSelectBeep(){ensureAudio();tone(1100,0,.08,.35,'triangle')}
+function playBeep(){ensureAudio();[0,.25,.5].forEach(d=>tone(990,d,.2,.3))}
+const buzz=ms=>{if(navigator.vibrate)navigator.vibrate(ms)};
 
-let priorityOrder=[];
-let priorityTapLock=0;
-let defenceTapLock=0;
-const TAP_COOLDOWN_MS=350;
-let prioritySubmitted=false;
+/* ---------- keep the phone awake while playing ---------- */
+let wakeLock=null,wakeBusy=false;
+async function keepAwake(){
+  if(!('wakeLock' in navigator)||wakeLock||wakeBusy||document.visibilityState!=='visible')return;
+  wakeBusy=true;
+  try{wakeLock=await navigator.wakeLock.request('screen');wakeLock.addEventListener('release',()=>{wakeLock=null})}catch(e){}
+  wakeBusy=false;
+}
+function letSleep(){if(wakeLock){wakeLock.release().catch(()=>{});wakeLock=null}}
+document.addEventListener('pointerdown',()=>{if(playerId)keepAwake()});
 
-function tapPriority(id){
-  const now = Date.now();
-  if (now < priorityTapLock) return;
-  const idx=priorityOrder.indexOf(id);
-  if(idx>=0){
-    priorityOrder.splice(idx,1);
-  }else if(priorityOrder.length<3){
-    priorityOrder.push(id);
+/* ---------- connection ---------- */
+let netTimer=null;
+function showNet(text){const b=$('net-banner');b.textContent=text;b.classList.remove('hidden')}
+function hideNet(){clearTimeout(netTimer);$('net-banner').classList.add('hidden')}
+socket.on('disconnect',()=>{
+  connDot.className='conn-dot disconnected';
+  connMsg.textContent='Connection lost. Reconnecting…';
+  if(playerId||(playerName&&playerCode)){
+    showNet('Connection lost. Reconnecting…');
+    clearTimeout(netTimer);
+    netTimer=setTimeout(()=>showNet('Still reconnecting… check your Wi-Fi or mobile data.'),10000);
   }
-  priorityTapLock = now + TAP_COOLDOWN_MS;
-  if(navigator.vibrate)navigator.vibrate(10);
-  renderPriority();
-}
-
-function clearPriority(){
-  priorityOrder=[];
-  renderPriority();
-}
-
-function renderPriority(){
-  priorityList.innerHTML='';
-  const ranks=['1st','2nd','3rd'];
-  PRIORITY_OPTIONS.forEach(opt=>{
-    const idx=priorityOrder.indexOf(opt.id);
-    const item=document.createElement('div');
-    item.className='priority-item'+(idx>=0?' selected':'');
-    item.innerHTML=`<span class="p-icon">${opt.icon}</span><span class="p-name">${opt.name}</span><span class="p-rank">${idx>=0?ranks[idx]:'—'}</span>`;
-    item.addEventListener('click',()=>tapPriority(opt.id));
-    priorityList.appendChild(item);
-  });
-  priorityClear.classList.toggle('hidden',priorityOrder.length===0);
-  prioritySubBtn.disabled=priorityOrder.length<3;
-}
-
-priorityClear.addEventListener('click',clearPriority);
-
-prioritySubBtn.addEventListener('click',()=>{
-  prioritySubBtn.disabled=true;prioritySubBtn.textContent='Saving...';
-  socket.emit('set-priority',priorityOrder);
-  priorityOverlay.classList.add('hidden');
-  prioritySubmitted=true;
-  if(lastGameState&&lastGameState.phase==='selecting'){
-    renderPhase(lastGameState);
-    if(typeof lastGameState.timerRemaining==='number')paintTimer(lastGameState.timerRemaining);
-    maybeShowRoundIntro(lastGameState); // late priorities: straight on to the instructions before picking defences
-    return;
-  }
-  waitingOverlay.classList.remove('hidden');
-  woText.textContent='Priority Submitted';
-  woSub.textContent='Waiting for the round to start...';
 });
-
-function maybeShowRoundIntro(gs){
-  if(!gs||gs.phase!=='selecting'||(myData&&myData.eliminated)||roundIntroShown===gs.round)return;
-  const n=gs.round===3?1:2;
-  riRound.textContent=`ROUND ${gs.round}`;
-  riTitle.textContent=`Select ${n} defence${n>1?'s':''}`;
-  riSub.textContent=n===1?'Choose 1 defence to deploy this round. Once locked in, you cannot change your selection.':'Choose 2 defences to deploy this round. Once locked in, you cannot change your selection.';
-  roundIntroOverlay.classList.remove('hidden');
-  roundIntroShown=gs.round;
-}
-function paintPriorityTimer(sec){
-  const inPrio=!!(lastGameState&&lastGameState.phase==='priority');
-  const label=formatTime(Math.max(0,sec||0));
-  const cls=sec<=10?' danger':sec<=30?' warning':'';
-  [['p-timer','p-timer-val'],['wo-timer','wo-timer-val']].forEach(([w,v])=>{
-    const el=$(w);if(!el)return;
-    $(v).textContent=label;
-    el.className='p-timer'+cls+(inPrio?'':' hidden');
-  });
-  if(inPrio&&sec===10)playBeep();
-}
-function defName(id){const d=DEFENCES.find(x=>x.id===id);return d?d.name:id}
-function formatTime(s){const m=Math.floor(s/60),sec=s%60;return `${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`}
-
-function updateBudgetDisplay(){
-  if(!myData)return;
-  const pct=myData.budget/START_BUDGET;
-  const cls=pct<=0.25?'critical':pct<=0.5?'low':'ok';
-  headerBudget.textContent=`£${myData.budget.toLocaleString()}`;headerBudget.className='amount '+cls;
-  statusBudget.textContent=`£${myData.budget.toLocaleString()}`;statusBudget.className='amount '+cls;
-}
-
-function renderDefences(){
-  if(!defenceGrid)return;
-  if(!myData){
-    defenceGrid.innerHTML='<div style="text-align:center;padding:32px;color:var(--text3)">Loading defences...</div>';
-    return;
-  }
-  defenceGrid.innerHTML='';
-  const myPri=myData.priority||[];
-  const myTop=myPri[0];
-  const SHORT={'Maintain Services':'Services'};
-  const protects=(id,pr)=>(DEFENCE_PRIORITIES[id]||[]).includes(pr);
-  if(myTop){
-    const n=DEFENCES.filter(d=>protects(d.id,myTop)).length;
-    const bn=document.createElement('div');
-    bn.className='dp-banner';
-    bn.innerHTML=`<b>${PRIORITY_EMOJIS[myTop]||''} ${SHORT[myTop]||myTop} is your first priority</b><span>${n} of ${DEFENCES.length} defences protect it. Solid blue tags protect your 1st priority, outlined blue your 2nd, grey your 3rd. Faded tags are not covered.</span>`;
-    defenceGrid.appendChild(bn);
-  }else{
-    const lg=document.createElement('div');
-    lg.className='dp-legend';
-    lg.textContent='Tags show what each defence protects.';
-    defenceGrid.appendChild(lg);
-  }
-  const allDefences=[...myData.carriedOver,...myData.selected];
-  const maxed=myData.selected.length>=myData.maxSelect;
-  selectionCounter.textContent=`${myData.selected.length} / ${myData.maxSelect} selected`;
-  DEFENCES.forEach(d=>{
-    const card=document.createElement('div');
-    const isCarried=myData.carriedOver.includes(d.id);
-    const isSelected=myData.selected.includes(d.id);
-    card.className='defence-card';
-    if(isCarried)card.classList.add('carried');
-    else if(isSelected)card.classList.add('selected');
-    else if(maxed)card.classList.add('locked');
-    card.dataset.id=d.id;
-    card.innerHTML=`<div class="defence-icon">${d.icon}</div><div class="defence-card-body"><div class="defence-name">${d.name}</div><div class="defence-counters">${d.plain||d.desc}</div><div class="dp-tags">${PRIORITY_ORDER.map(pr=>{const on=protects(d.id,pr),r=myPri.indexOf(pr);return `<span class="dp-tag ${on?(r>=0&&r<2?'r'+(r+1):'on'):'off'}" title="${on?'Protects':'Does not protect'} ${pr}${on&&r>=0?' (your priority #'+(r+1)+')':''}">${PRIORITY_EMOJIS[pr]||''} ${SHORT[pr]||pr}</span>`}).join('')}</div></div>`;
-    if(!isCarried && !maxed){
-      card.addEventListener('click',()=>{
-        const now = Date.now();
-        if (now < defenceTapLock) return;
-        ensureAudio();
-        if(isSelected){socket.emit('deselect-defence',d.id)}
-        else{socket.emit('select-defence',d.id);playSelectBeep();if(navigator.vibrate)navigator.vibrate(10)}
-        defenceTapLock = now + TAP_COOLDOWN_MS;
-      });
-    }
-    defenceGrid.appendChild(card);
-  });
-  waitSelected.classList.toggle('show',maxed&&myData.selected.length>0);
-}
-
-function hideAllOverlays(){
-  waitSelected.classList.remove('show');
-  wheelOverlay.classList.add('hidden');
-  zoomReveal.classList.add('hidden');zoomReveal.classList.remove('out');
-  resultOverlay.classList.add('hidden');
-  gameoverOverlay.classList.add('hidden');
-  waitingOverlay.classList.add('hidden');
-  eliminatedOverlay.classList.add('hidden');
-  priorityOverlay.classList.add('hidden');
-}
-
-function matchingDefence(attack){
-  if(!attack)return null;
-  if(myData&&myData.lastAttack&&myData.lastAttack.id===attack.id&&myData.lastAttack.blockedBy){
-    const mine=DEFENCES.find(x=>x.name===myData.lastAttack.blockedBy);
-    if(mine)return mine;
-  }
-  return DEFENCES.find(d=>(d.counters||[]).includes(attack.id))||null;
-}
-function defenceSummary(attack){
-  const d=matchingDefence(attack);
-  if(!d)return (attack&&(attack.plain||attack.desc))||'';
-  return (d.plain||d.desc);
-}
-function showAttackZoom(){
-  if(!currentAttack)return;
-  if(!zoomReveal.classList.contains('hidden'))return;
-  zrIcon.textContent=currentAttack.icon;
-  zrName.textContent=currentAttack.name;
-  const stopper=matchingDefence(currentAttack);
-  zrPlain.textContent=stopper?(stopper.name+' — '+defenceSummary(currentAttack)):defenceSummary(currentAttack);
-  zrExample.textContent=currentAttack.example?('e.g. '+currentAttack.example):'';
-  wheelOverlay.classList.add('hidden');
-  zoomReveal.classList.remove('hidden');
-  zoomReveal.classList.remove('out');
-  clearTimeout(revealTimer);
-  revealTimer=setTimeout(()=>{
-    zoomReveal.classList.add('out');
-    setTimeout(()=>{
-      zoomReveal.classList.add('hidden');
-      zoomReveal.classList.remove('out');
-      wheelOverlay.classList.add('hidden');
-      setTimeout(showResult,500);
-    },350);
-  },3000);
-}
-function renderPhase(gs){
-  const phase=gs.phase;
-  if(phase!=='spinning')clearTimeout(earlyRevealTimer);
-  hideAllOverlays();
-  if(phase==='lobby'){
-    defenceGrid.style.display='none';
-    timerSection.style.display='none';
-    if(headerTimer)headerTimer.classList.add('hidden');
-    roundTitle.textContent='';
-    roundSub.textContent='';
-    document.querySelector('.main').classList.remove('selecting');
-    waitingOverlay.classList.remove('hidden');
-    woText.textContent='Waiting for game to start...';
-    woSub.textContent='The dashboard operator will start the game shortly';
-  }else if(phase==='selecting'){
-    waitingOverlay.classList.add('hidden');
-    defenceGrid.style.display='flex';
-    document.querySelector('.main').classList.add('selecting');
-    timerSection.style.display='none';
-    if(headerTimer)headerTimer.classList.remove('hidden');
-    roundTitle.textContent='Select Your Defences';
-    const maxDesc=['','Choose 2 defences to deploy','Previous defences carried over — select 2 more','Previous defences carried over — select 1 more'];
-    roundSub.textContent=maxDesc[gs.round]||'';
-    roundBadge.textContent=`ROUND ${gs.round}`;
-    statusText.textContent='Timer Running — Select Defences';
-    renderDefences();
-    if(myData&&myData.eliminated){
-      eliminatedOverlay.classList.remove('hidden');
-      defenceGrid.style.display='none';
-      timerSection.style.display='none';
-    }
-  }else if(phase==='spinning'){
-    defenceGrid.style.display='none';
-    timerSection.style.display='none';
-    if(headerTimer)headerTimer.classList.add('hidden');
-    roundTitle.textContent='';
-    roundSub.textContent='';
-    wheelOverlay.classList.remove('hidden');
-    wheelLabel.textContent='Incoming Attack...';
-    wheelSpinner.style.display='';
-    clearTimeout(earlyRevealTimer);
-    earlyRevealTimer=setTimeout(showAttackZoom, Math.max(0, SPIN_DURATION-500));
-  }else if(phase==='reveal'){
-    if(headerTimer)headerTimer.classList.add('hidden');
-    clearTimeout(earlyRevealTimer);
-    showAttackZoom();
-  }else if(phase==='gameover'){
-    if(!myData){
-      waitingOverlay.classList.remove('hidden');
-      woText.textContent='Loading results...';
-      return;
-    }
-    const b = myData.budget || 0;
-    goTitle.textContent = b > 0 ? 'Mission Complete' : 'System Compromised';
-
-    // Compute rank from all players
-    let rank = 1;
-    if (allPlayers.length > 1) {
-      const sorted = [...allPlayers].sort((a,b) => (b.score||0)-(a.score||0) || (a.breaches||0)-(b.breaches||0));
-      const idx = sorted.findIndex(p => p.id === playerId);
-      if (idx >= 0) rank = idx + 1;
-    }
-    goRank.textContent = `#${rank}`;
-
-    // Meta: priority, score, match
-    const pri = myData.priority && myData.priority[0] || '—';
-    const priEmojis = {'Money':'💰','Data':'💾','Maintain Services':'⚙️'};
-    const match = (myData.priorityPct != null) ? `${myData.priorityPct}% match` : '';
-    const spd = (myData.speedPct != null) ? ` · ${myData.speedPct}% speed` : '';
-    goMeta.innerHTML = `
-      <div><span class="go-pri">${priEmojis[pri]||''} ${pri}</span> <span class="go-score">Score: ${myData.score||0}</span></div>
-      <div class="go-match">${match}${spd}</div>
-    `;
-
-    // Attacks list - simpler + what worked/needed
-    const history = myData.roundHistory || [];
-    const atkIcons = {'phishing':'🎣','malware':'🦠','ransomware':'🔒','ddos':'🌊','sql_injection':'💉','zero_day':'⚡','insider':'🏢','data_exfil':'📤','social_eng':'🎭'};
-    const atkNames = {'phishing':'Phishing','malware':'Malware','ransomware':'Ransomware','ddos':'DDoS','sql_injection':'SQL Injection','zero_day':'Zero-Day','insider':'Insider Threat','data_exfil':'Data Exfiltration','social_eng':'Social Engineering'};
-    const goRoom = $('go-room');
-    if (history.length && goAttacksList) {
-      const activeBy = [2, 4, 5];
-      const everyone = allPlayers && allPlayers.length ? allPlayers : [myData];
-      let totBlocked = 0, totFaced = 0, worst = null;
-      goAttacksList.innerHTML = history.map((r, i) => {
-        const icon = atkIcons[r.attackId] || '🔓';
-        const name = atkNames[r.attackId] || r.attackId;
-        const cls = r.blocked ? 'blocked' : 'breached';
-        const label = r.blocked ? 'BLOCKED' : 'BREACHED';
-        const faced = everyone.filter(p => (p.roundHistory || [])[i]);
-        const blockedN = faced.filter(p => p.roundHistory[i].blocked).length;
-        const pct = faced.length ? Math.round(blockedN / faced.length * 100) : 0;
-        totBlocked += blockedN; totFaced += faced.length;
-        if (faced.length && (!worst || pct < worst.pct)) worst = { pct, name };
-        const mine = (myData.defences || []).slice(0, activeBy[i] || 5);
-        const stoppers = DEFENCES.filter(d => (EFFECTIVENESS[d.id] || []).includes(r.attackId));
-        const chips = stoppers.map(d => `<span class="ga-chip${mine.includes(d.id) ? ' mine' : ''}">${d.icon} ${d.short || d.name}</span>`).join('');
-        const lead = r.blocked ? 'Your defence stopped it. Stopped by' : 'You needed one of';
-        return `<div class="go-attack-row ${cls}">
-          <div class="go-attack-main"><span class="ga-icon">${icon}</span><span class="ga-name">R${i + 1} · ${name}</span><span class="ga-result ${cls}">${label}</span></div>
-          <div class="ga-bar"><i style="width:${pct}%"></i></div>
-          <div class="ga-room">${blockedN} of ${faced.length} players blocked it</div>
-          <div class="ga-chips">${lead} ${chips}</div>
-        </div>`;
-      }).join('');
-      if (goRoom) goRoom.textContent = totFaced ? `The room blocked ${totBlocked} of ${totFaced} attacks.${worst && worst.pct < 100 ? ' Most missed: ' + worst.name + '.' : ''}` : '';
-    } else if (goAttacksList) {
-      goAttacksList.innerHTML = '';
-      if (goRoom) goRoom.textContent = '';
-    }
-    gameoverOverlay.classList.remove('hidden');
-  }
-}
-
-function showResult(){
-  const la=myData.lastAttack;
-  if(!la)return;
-  resultTitle.textContent=`ROUND ${myData.blocked+myData.breaches} — ${myData.lastResult==='blocked'?'DEFENDED':'BREACHED'}`;
-  resultSub.textContent=`ROUND ${myData.blocked+myData.breaches} OF ${MAX_ROUNDS}`;
-  aIcon.textContent=la.icon;aName.textContent=la.name;aDesc.textContent=la.desc;
-
-  // Compute what would have worked
-  const effective = Object.entries(EFFECTIVENESS).filter(([,attacks]) => attacks.includes(la.id)).map(([id]) => id);
-
-  if(myData.lastResult==='blocked'){
-    verdict.className='verdict blocked';
-    vIcon.textContent='🛡️';vLabel.textContent='DEFENDED';
-    const blockerName = la.blockedBy || 'your defences';
-    vDetail.textContent = `${la.name} was stopped by ${blockerName}. ${defenceSummary(la)}`;
-    if(vPrevent)vPrevent.style.display='none';
-  }else{
-    verdict.className='verdict breached';
-    vIcon.textContent='💥';vLabel.textContent='BREACHED';
-    const needed = effective.map(id => { const d=DEFENCES.find(x=>x.id===id); return d ? `${d.icon} ${d.name}` : id; });
-    vDetail.textContent = (needed.length ? `You needed: ${needed.join(' or ')}. ` : '') + defenceSummary(la);
-    if(vPrevent){vPrevent.style.display='';vPrevent.textContent=`ICO fine of £${ATTACK_COST.toLocaleString()} imposed`;}
-  }
-
-  const blockerName=myData.lastResult==='blocked'?myData.lastAttack.blockedBy:null;
-  // Show what the player had active this round, highlight what helped
-  ddList.innerHTML=myData.defences.map(id=>{
-    const d=DEFENCES.find(x=>x.id===id); if(!d) return '';
-    const helped = blockerName && d.name===blockerName;
-    const wouldHelp = myData.lastResult==='breached' && effective.includes(id);
-    let cls = 'dd-item';
-    if(helped) cls += ' glow';
-    if(wouldHelp) cls += ' would-help';
-    return `<span class="${cls}">${d.icon} ${d.name}</span>`;
-  }).join('');
-
-  const cost=myData.lastResult==='blocked'?0:ATTACK_COST;
-  biImpact.textContent=cost===0?'£0':`−£${cost.toLocaleString()}`;
-  biImpact.className='value'+(cost>0?' negative':'');
-  biRemaining.textContent=`£${myData.budget.toLocaleString()}`;
-  resultOverlay.classList.remove('hidden');
-}
-
-// Socket events
-  (function restoreRejoin(){
-  const saved=loadRejoin();
-  if(!saved)return;
-  // Scanned a QR for a different session: forget the old one so the new code is used
-  if(urlCode&&saved.code!==urlCode){clearRejoin();return}
-  playerCode=saved.code||'';
-  playerName=saved.name||'';
-  rejoinToken=saved.token||'';
-  if(codeInput&&playerCode)codeInput.value=playerCode;
-  if(nameInput&&playerName)nameInput.value=playerName;
-})();
 function onPlayConnect(){
   connDot.className='conn-dot ready';
   if(playerName&&playerCode){
-    connMsg.textContent='Reconnected! Joining session...';
+    autoJoin=true;
+    connMsg.textContent='Rejoining…';
     socket.emit('join',playerCode,playerName,rejoinToken);
   }else{
-    connMsg.textContent='Connected! Enter session code and name to begin.';
+    hideNet();
+    connMsg.textContent='Connected.';
   }
 }
 socket.on('connect',onPlayConnect);
-if(socket.connected)onPlayConnect();
-
-// Auto-fill code from URL if present (?code=123)
-(function autoFillCode(){
-  try{
-    const params = new URLSearchParams(window.location.search);
-    const c = params.get('code');
-    if(c && codeInput && codeInput.value!==c.trim().slice(0,3)){
-      codeInput.value = c.trim().slice(0,3);
-      // focus name next
-      setTimeout(()=> nameInput && nameInput.focus(), 50);
-    }
-  }catch(e){}
-})();
-socket.on('disconnect',()=>{connDot.className='conn-dot disconnected'});
-
-socket.on('joined',(data)=>{
-  if(data.error){
-    clearRejoin();
-    playerCode='';
-    if(codeInput)codeInput.value=urlCode||'';
-    nameOverlay.classList.remove('hidden');
-    joinError.textContent=data.error;
-    joinError.classList.remove('hidden');
-    nameSubBtn.disabled=false;nameSubBtn.textContent='Join Game';
-    return;
-  }
-  playerId=data.id;
-  if(data.rejoinToken)rejoinToken=data.rejoinToken;
-  if(data.name)playerName=data.name;
-  saveRejoin();
-  nameOverlay.classList.add('hidden');
-  const gs=lastGameState;
-  const hasPriority=myData&&myData.priority&&myData.priority.length===3;
-  if(hasPriority)prioritySubmitted=true;
-  if(gs&&(gs.phase==='selecting'||gs.phase==='priority')){
-    if(!prioritySubmitted&&!hasPriority){
-      priorityOrder=[];
-      renderPriority();
-      priorityOverlay.classList.remove('hidden');
-    }else{
-      waitingOverlay.classList.remove('hidden');
-      woText.textContent=gs.phase==='priority'?'Priority Submitted':'Reconnecting...';
-      woSub.textContent=gs.phase==='priority'?'Waiting for Round 1 to begin...':'Syncing game state';
-    }
-  }else if(gs&&gs.phase==='gameover'){
-    renderPhase(gs);
-  }else if(gs){
-    waitingOverlay.classList.remove('hidden');
-    woText.textContent='Reconnecting...';
-    woSub.textContent='Syncing game state';
-  }else{
-    waitingOverlay.classList.remove('hidden');
-    woText.textContent='Waiting for game to start...';
-    woSub.textContent='The dashboard operator will start the game shortly';
-  }
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState!=='visible')return;
+  if(playerId)keepAwake();
+  if(socket.disconnected){socket.connect();return}
+  // Phones can wake up with a connection that is dead without knowing it: check it, and rebuild if needed
+  socket.timeout(4000).emit('hello',err=>{if(err&&socket.connected&&socket.io.engine)socket.io.engine.close()});
 });
 
-socket.on('game-state',(gs)=>{
-  const prevPhase=lastGameState&&lastGameState.phase;
-  lastGameState=gs;
-  paintPriorityTimer(typeof gs.priorityRemaining==='number'?gs.priorityRemaining:0);
-  if(gs.phase!=='reveal'&&gs.phase!=='spinning')clearTimeout(revealTimer);
-  if(gs.phase==='priority'){
-    if(prevPhase!=='priority'){
-      roundIntroShown=0;
-      if(!prioritySubmitted)priorityOrder=[];
-    }
-    hideAllOverlays();
-    defenceGrid.style.display='none';
-    timerSection.style.display='none';
-    roundTitle.textContent='';
-    roundSub.textContent='';
-    document.querySelector('.main').classList.remove('selecting');
-    if(!prioritySubmitted){
-      renderPriority();
-      priorityOverlay.classList.remove('hidden');
-    }else{
-      waitingOverlay.classList.remove('hidden');
-      woText.textContent='Priority Submitted';
-      woSub.textContent='Waiting for Round 1 to begin...';
-    }
-  }else if(gs.phase==='selecting'){
-    hideAllOverlays();
-    if(myData&&myData.priority&&myData.priority.length===3)prioritySubmitted=true;
-    if(!prioritySubmitted){
-      if(prevPhase!=='selecting'&&prevPhase!=='priority')priorityOrder=[];
-      renderPriority();
-      priorityOverlay.classList.remove('hidden');
-    }else{
-      renderPhase(gs);
-      if(typeof gs.timerRemaining==='number')paintTimer(gs.timerRemaining);
-      maybeShowRoundIntro(gs);
-    }
-  }else if(gs.phase==='spinning'){
-    document.querySelector('.main').classList.remove('selecting');
-    currentAttack=gs.currentAttack;
-    if(prevPhase!=='spinning')renderPhase(gs);
-  }else if(gs.phase==='reveal'){
-    document.querySelector('.main').classList.remove('selecting');
-    currentAttack=gs.currentAttack||currentAttack;
-    if(prevPhase!=='reveal')renderPhase(gs);
-  }else if(gs.phase==='gameover'){
-    document.querySelector('.main').classList.remove('selecting');
-    renderPhase(gs);
-  }else if(gs.phase==='lobby'){
-    hideAllOverlays();
-    defenceGrid.style.display='none';
-    timerSection.style.display='none';
-    if(headerTimer)headerTimer.classList.add('hidden');
-    roundTitle.textContent='';
-    roundSub.textContent='';
-    document.querySelector('.main').classList.remove('selecting');
-    gameoverOverlay.classList.add('hidden');
-roundIntroShown=0;
-    prioritySubmitted=false;
-    prioritySubBtn.disabled=false;prioritySubBtn.textContent='Submit Priority';
-    waitingOverlay.classList.remove('hidden');
-    woText.textContent='Waiting for game to start...';
-    woSub.textContent='The dashboard operator will start the game shortly';
-  }
-});
-
-socket.on('players-update',(players)=>{
-  allPlayers=players;
-  const me=players.find(p=>p.id===playerId);
-  if(!me){
-    if(playerId){
-      clearRejoin();
-      playerId=null;playerCode='';playerName='';myData=null;
-      if(codeInput)codeInput.value='';
-      if(nameInput)nameInput.value='';
-      nameOverlay.classList.remove('hidden');
-      nameSubBtn.disabled=false;nameSubBtn.textContent='Join Game';
-      connMsg.textContent='Session cleared. Enter the new code to join.';
-    }
-    return;
-  }
-  myData=me;
-  if(myData.priority&&myData.priority.length===3)prioritySubmitted=true;
-  updateBudgetDisplay();
-  if(lastGameState&&lastGameState.phase==='gameover')renderPhase(lastGameState);
-  else if(lastGameState&&lastGameState.phase==='selecting'&&prioritySubmitted&&!priorityOverlay.classList.contains('hidden')){
-    renderPhase(lastGameState);
-  }
-  if(defenceGrid.style.display!=='none')renderDefences();
-  if(!waitingOverlay.classList.contains('hidden'))showWaitingPicks();
-});
-
-function paintTimer(remaining){
-  const label=formatTime(remaining);
-  const cls=remaining<=10?' danger':remaining<=30?' warning':'';
-  timerDisplay.textContent=label;
-  timerDisplay.className='timer-display'+cls;
-  if(headerTimer){
-    headerTimer.textContent=label;
-    headerTimer.className='header-timer'+(headerTimer.classList.contains('hidden')?' hidden':'')+cls;
-  }
+/* ---------- joining ---------- */
+function joinMessage(msg,kind){
+  joinError.textContent=msg||'';
+  joinError.className='join-error'+(kind==='info'?' info':'')+(msg?'':' hidden');
 }
-socket.on('priority-timer',paintPriorityTimer);
-socket.on('timer-update',(remaining)=>{
-  paintTimer(remaining);
-  if(remaining===15||remaining===5)playBeep();
-});
-
-socket.on('session-taken',()=>{
-  clearRejoin();
-  playerId=null;myData=null;
-  nameOverlay.classList.remove('hidden');
-  joinError.textContent='This player signed in on another device.';
-  joinError.classList.remove('hidden');
-  nameSubBtn.disabled=false;nameSubBtn.textContent='Join Game';
-});
-socket.on('flushed',()=>{
-  hideAllOverlays();
-  clearRejoin();
-  playerCode='';playerName='';playerId=null;myData=null;lastGameState=null;prioritySubmitted=false;
-  prioritySubBtn.disabled=false;prioritySubBtn.textContent='Submit Priority';
-  codeInput.value='';nameInput.value='';nameSubBtn.disabled=false;nameSubBtn.textContent='Join Game';
-  nameOverlay.classList.remove('hidden');
-  connMsg.textContent='Connected! Enter session code and name to begin.';
-});
-
-// UI events
+function resetJoinButton(){nameSubBtn.disabled=false;nameSubBtn.textContent='Join game'}
+function backToJoin(message,kind,keepCode,keepName){
+  clearRejoin();cancelSequence();letSleep();hideNet();
+  playerId=null;playerName='';playerCode='';myData=null;gs=null;priorityOrder=[];priorityPending=false;introRound=0;seq={round:0,stage:'done'};
+  codeInput.value=keepCode||'';
+  nameInput.value=keepName||'';
+  joinMessage(message,kind);
+  resetJoinButton();
+  connMsg.textContent=socket.connected?'Connected.':'Reconnecting…';
+  render();
+}
 function joinGame(){
-  playerCode=codeInput.value.trim();
-  playerName=nameInput.value.trim();
-  joinError.classList.add('hidden');
-  if(!playerCode||playerCode.length!==3){codeInput.focus();return}
-  if(!playerName){nameInput.focus();return}
-  nameSubBtn.disabled=true;nameSubBtn.textContent='Joining...';
+  const code=codeInput.value.trim(),name=nameInput.value.trim();
+  joinMessage('');
+  if(!/^\d{3}$/.test(code)){joinMessage('Enter the 3-digit code on the big screen.');codeInput.focus();return}
+  if(!name){joinMessage('Enter your name.');nameInput.focus();return}
+  ensureAudio();
+  playerCode=code;playerName=name;autoJoin=false;
+  nameSubBtn.disabled=true;nameSubBtn.textContent='Joining…';
   socket.emit('join',playerCode,playerName,rejoinToken);
 }
 nameSubBtn.addEventListener('click',joinGame);
-nameInput.addEventListener('keydown',e=>{if(e.key==='Enter')joinGame()});
-codeInput.addEventListener('keydown',e=>{if(e.key==='Enter')joinGame()});
+[nameInput,codeInput].forEach(el=>el.addEventListener('keydown',e=>{if(e.key==='Enter')joinGame()}));
 
-resultBtn.addEventListener('click',()=>{
-  resultOverlay.classList.add('hidden');
-  waitingOverlay.classList.remove('hidden');
+socket.on('joined',data=>{
+  if(data.error){
+    const badCode=data.error==='Invalid session code',name=nameInput.value||playerName;
+    // A silent rejoin from last time isn't something the player did wrong
+    if(badCode&&autoJoin)backToJoin('Your last game has ended. Enter the code on the big screen.','info',urlCode!==playerCode?urlCode:'',name);
+    else backToJoin(badCode?"That code isn't live. Check the code on the big screen.":data.error,null,playerCode||urlCode,name);
+    return;
+  }
+  autoJoin=false;
+  playerId=data.id;
+  if(data.rejoinToken)rejoinToken=data.rejoinToken;
+  if(data.name)playerName=data.name;
+  saveRejoin();hideNet();joinMessage('');resetJoinButton();
+  keepAwake();
+  render();
+});
+socket.on('flushed',info=>{
+  if(info&&info.reason==='removed')backToJoin('The host removed you from this game.','info',playerCode,'');
+  else backToJoin('The host ended this session. Scan the new QR code, or type the new code on the big screen.','info','',playerName);
+});
+socket.on('session-taken',()=>backToJoin('This name has just joined on another phone.','info',playerCode,''));
+
+/* ---------- game updates ---------- */
+socket.on('players-update',list=>{
+  const me=list.find(p=>p.id===playerId);
+  if(!me)return;
+  myData=me;
+  if(me.priority&&me.priority.length===3)priorityPending=false;
+  render();
+});
+socket.on('game-state',next=>{
+  const prev=gs;
+  gs=next;
+  if(typeof next.timerRemaining==='number')roundRemaining=next.timerRemaining;
+  if(typeof next.priorityRemaining==='number')priorityRemaining=next.priorityRemaining;
+  if(!prev||prev.phase!==next.phase||prev.round!==next.round)onPhaseChange(prev,next);
+  syncAutoEnd(next);
+  render();
+});
+function onPhaseChange(prev,next){
+  if(next.phase!=='spinning'&&next.phase!=='reveal'){cancelSequence();resultRound=0}
+  resultDrawn='';overDrawn='';
+  priorityPending=false; // the server sends each record just before the phase, so it is now the truth
+  if(next.phase==='priority'&&(!prev||prev.phase==='lobby'||prev.phase==='gameover'))priorityOrder=[];
+  if(next.phase==='lobby'){priorityOrder=[];introRound=0;seq={round:0,stage:'done'}}
+  if(next.phase==='selecting'&&prev&&prev.phase!=='selecting'&&playerId)buzz(60);
+}
+socket.on('timer-update',r=>{roundRemaining=r;paintClocks();if((r===15||r===5)&&gs&&gs.phase==='selecting'&&myData&&!myData.locked)playBeep()});
+socket.on('priority-timer',r=>{priorityRemaining=r;paintClocks();if(r===10&&gs&&gs.phase==='priority'&&playerId&&!hasPriority())playBeep()});
+
+function syncAutoEnd(g){
+  if(g.autoEndMs==null){autoEndAt=null;clearInterval(autoEndTicker);autoEndTicker=null;return}
+  autoEndAt=Date.now()+g.autoEndMs;
+  if(!autoEndTicker)autoEndTicker=setInterval(()=>{if(gs&&gs.phase==='selecting'&&myData)paintLockBar()},250);
+}
+
+/* ---------- which screen ---------- */
+const hasPriority=()=>priorityPending||!!(myData&&myData.priority&&myData.priority.length===3);
+function showScreen(name){
+  Object.entries(SCREENS).forEach(([k,el])=>el.classList.toggle('hidden',k!==name));
+  const picking=name==='select';
+  main.classList.toggle('selecting',picking);
+  lockBar.classList.toggle('hidden',!picking);
+  if(!picking)roundIntro.classList.add('hidden');
+}
+function render(){
+  paintHeader();
+  $('pause-banner').classList.toggle('hidden',!(playerId&&gs&&gs.paused));
+  if(!playerId){showScreen('name');return}
+  if(!gs){showScreen('waiting');paintWaiting();return}
+  switch(gs.phase){
+    case 'lobby':showScreen('waiting');paintWaiting();break;
+    case 'priority':
+      if(hasPriority()){showScreen('waiting');paintWaiting()}else{showScreen('priority');paintPriority()}
+      break;
+    case 'selecting':
+      if(!myData){showScreen('waiting');paintWaiting()}
+      else if(myData.eliminated){showScreen('eliminated')}
+      else if(!hasPriority()){showScreen('priority');paintPriority()}
+      else{showScreen('select');paintSelect();maybeShowRoundIntro()}
+      break;
+    case 'spinning':
+    case 'reveal':renderSequence();break;
+    case 'gameover':
+      if(myData&&myData.rank){showScreen('gameover');paintGameOver()}
+      else if(overDrawn)showScreen('gameover');
+      else{showScreen('waiting');paintWaiting()}
+      break;
+  }
+  paintClocks();
+}
+
+function paintHeader(){
+  const joined=!!playerId&&!!myData;
+  $('header-budget-box').classList.toggle('hidden',!joined);
+  if(joined){
+    const lives=myData.budget/ATTACK_COST;
+    const el=$('header-budget');
+    el.textContent=money(myData.budget);
+    el.className='amount '+(lives<=1?'critical':lives<=2?'low':'ok');
+  }
+  const badge=$('round-badge');
+  const label=!gs?'':gs.phase==='lobby'?'Lobby':gs.phase==='priority'?'Priorities':gs.phase==='gameover'?'Results':'Round '+gs.round;
+  badge.textContent=label;
+  badge.classList.toggle('hidden',!playerId||!label);
+  $('header-timer').classList.toggle('hidden',!(playerId&&gs&&gs.phase==='selecting'));
+}
+
+function paintClocks(){
+  const urgency=s=>s<=10?' danger':s<=30?' warning':'';
+  if(roundRemaining!=null){
+    const h=$('header-timer');
+    h.textContent=formatTime(roundRemaining);
+    h.className='header-timer'+urgency(roundRemaining)+(playerId&&gs&&gs.phase==='selecting'?'':' hidden');
+    $('ri-timer').textContent=formatTime(roundRemaining);
+  }
+  if(!gs)return;
+  // Priority screen: counting down to Round 1, or (for late choosers) the round that is already running
+  const late=gs.phase==='selecting';
+  const secs=late?roundRemaining:priorityRemaining;
+  const pt=$('p-timer');
+  if(secs!=null){
+    $('p-timer-label').textContent=late?`Round ${gs.round} is running. Time left`:'Round 1 starts in';
+    $('p-timer-val').textContent=formatTime(secs);
+    pt.className='p-timer'+urgency(secs)+(gs.phase==='priority'||late?'':' hidden');
+    $('wo-timer-val').textContent=formatTime(priorityRemaining||0);
+  }
+}
+
+/* ---------- waiting screen: always matches what is happening ---------- */
+function paintWaiting(){
+  let icon='⏳',title='',sub='',how=false,countdown=false;
+  const phase=gs?gs.phase:'lobby';
+  if(!gs||phase==='lobby'){
+    icon='✅';title=`You're in${playerName?', '+playerName:''}!`;sub='Watch the big screen. The host starts the game when everyone has joined.';how=true;
+  }else if(phase==='priority'){
+    icon='✅';title='Priorities saved';sub='Round 1 starts soon.';countdown=true;
+  }else if(phase==='spinning'||phase==='reveal'){
+    if(myData&&myData.eliminated){title="You're out of budget";sub='Final results are coming up on the big screen.'}
+    else if(gs.round<MAX_ROUNDS){title=`Round ${gs.round} done`;sub=`Round ${gs.round+1} starts when the host is ready. Your defences stay in place.`}
+    else{title='That was the final round';sub='Final results are coming up on the big screen.'}
+  }else if(phase==='gameover'){
+    title='Adding up your results…';
+  }else{
+    title='Getting you back in…';
+  }
+  $('wo-icon').textContent=icon;
+  $('wo-text').textContent=title;
+  $('wo-sub').textContent=sub;
+  $('wo-how').classList.toggle('hidden',!how);
+  $('wo-timer').classList.toggle('hidden',!countdown);
+  const ids=myData&&phase!=='lobby'?myData.defences:[];
+  $('wo-picks-label').classList.toggle('hidden',!ids.length);
+  $('wo-picks').innerHTML=ids.map(id=>{const d=defenceById(id);return d?`<span class="wo-pick">${d.icon} ${esc(d.name)}</span>`:''}).join('');
+}
+
+/* ---------- priorities ---------- */
+function paintPriority(){
+  const sig=priorityOrder.join();
+  if(sig===priorityDrawn&&priorityList.children.length)return;
+  priorityDrawn=sig;
+  const ranks=['1st','2nd','3rd'];
+  priorityList.innerHTML='';
+  PRIORITY_ORDER.forEach(p=>{
+    const i=priorityOrder.indexOf(p);
+    const covers=PRIORITY_MAP[p].map(a=>attackById(a).name).join(' · ');
+    const item=document.createElement('button');
+    item.type='button';
+    item.className='priority-item'+(i>=0?' selected':'');
+    item.setAttribute('aria-pressed',i>=0?'true':'false');
+    item.dataset.priority=p;
+    item.innerHTML=`<span class="p-icon">${PRIORITY_EMOJIS[p]}</span><span class="p-text"><span class="p-name">${esc(p)}</span><span class="p-covers">Attacks: ${esc(covers)}</span></span><span class="p-rank">${i>=0?ranks[i]:'—'}</span>`;
+    item.addEventListener('click',()=>tapPriority(p));
+    priorityList.appendChild(item);
+  });
+  priorityClear.classList.toggle('hidden',!priorityOrder.length);
+  prioritySubBtn.disabled=priorityOrder.length<3;
+}
+function tapPriority(p){
+  const now=Date.now();if(now<tapLock)return;tapLock=now+TAP_COOLDOWN_MS;
+  ensureAudio();
+  const i=priorityOrder.indexOf(p);
+  if(i>=0)priorityOrder.splice(i,1);else if(priorityOrder.length<3)priorityOrder.push(p);
+  // Ranking two is enough: the third is the one left over
+  if(priorityOrder.length===2&&i<0)priorityOrder.push(PRIORITY_ORDER.find(x=>!priorityOrder.includes(x)));
+  buzz(10);paintPriority();
+}
+priorityClear.addEventListener('click',()=>{priorityOrder=[];paintPriority()});
+prioritySubBtn.addEventListener('click',()=>{
+  if(priorityOrder.length<3)return;
+  socket.emit('set-priority',priorityOrder.slice());
+  priorityPending=true;
+  render();
 });
 
-riBtn.addEventListener('click',()=>{
-  roundIntroOverlay.classList.add('hidden');
+/* ---------- picking defences ---------- */
+let selectDrawn='';
+function canPick(){return !!(gs&&gs.phase==='selecting'&&!gs.paused&&myData&&!myData.locked&&!myData.eliminated)}
+function paintSelect(){
+  const d=myData,n=d.maxSelect,have=d.selected.length,pri=d.priority&&d.priority.length?d.priority:priorityOrder;
+  const top=pri[0];
+  $('sel-title').textContent=d.locked?`Round ${gs.round}: locked in`:`Round ${gs.round}: pick ${n}${gs.round>1?' more':''}`;
+  $('selection-counter').textContent=`${have} of ${n} picked`;
+  $('sel-pri').innerHTML=top?`${PRIORITY_EMOJIS[top]} <b>${esc(shortName(top))}</b> is your 1st priority. Solid blue tags protect it.`:'Tags show what each defence protects.';
+  const sig=[gs.round,d.selected.join(),d.carriedOver.join(),d.locked,n,pri.join()].join('|');
+  if(sig!==selectDrawn){
+    selectDrawn=sig;
+    const dep=$('deployed');
+    dep.classList.toggle('hidden',!d.carriedOver.length);
+    dep.innerHTML=d.carriedOver.length?'Already in place:'+d.carriedOver.map(id=>{const x=defenceById(id);return x?`<span class="dep-chip">${x.icon} ${esc(x.short||x.name)}</span>`:''}).join(''):'';
+    // Defences that protect your 1st priority come first, then your 2nd
+    const order=x=>top&&protects(x.id,top)?0:pri[1]&&protects(x.id,pri[1])?1:2;
+    const list=DEFENCES.filter(x=>!d.carriedOver.includes(x.id)).map((x,i)=>({x,i})).sort((a,b)=>order(a.x)-order(b.x)||a.i-b.i).map(o=>o.x);
+    defenceGrid.innerHTML='';
+    list.forEach(def=>{
+      const picked=d.selected.includes(def.id);
+      const card=document.createElement('div');
+      card.className='defence-card'+(picked?' selected':'')+(picked&&d.locked?' final':'')+(!picked&&(d.locked||(have>=n&&n>1))?' dim':'');
+      card.dataset.id=def.id;
+      card.setAttribute('role','button');
+      card.setAttribute('tabindex','0');
+      card.setAttribute('aria-pressed',picked?'true':'false');
+      const tags=PRIORITY_ORDER.map(p=>{const on=protects(def.id,p),r=pri.indexOf(p);return `<span class="dp-tag ${on?(r===0?'r1':r===1?'r2':'on'):'off'}" title="${on?'Protects':'Does not protect'} ${p}">${PRIORITY_EMOJIS[p]} ${shortName(p)}</span>`}).join('');
+      card.innerHTML=`<div class="dc-top"><span class="defence-icon">${def.icon}</span><span class="defence-name">${esc(def.name)}</span></div><div class="defence-counters">${esc(def.plain||def.desc)}</div><div class="dp-tags">${tags}</div>`;
+      card.addEventListener('click',()=>tapDefence(def.id));
+      card.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tapDefence(def.id)}});
+      defenceGrid.appendChild(card);
+    });
+  }
+  paintLockBar();
+}
+function tapDefence(id){
+  if(!canPick()){if(myData&&myData.locked)toast('You have locked in for this round.');return}
+  const now=Date.now();if(now<tapLock)return;tapLock=now+TAP_COOLDOWN_MS;
+  ensureAudio();
+  const d=myData;
+  if(d.selected.includes(id)){socket.emit('deselect-defence',id);buzz(10);return}
+  if(d.selected.length>=d.maxSelect){
+    if(d.maxSelect===1){socket.emit('deselect-defence',d.selected[0]);socket.emit('select-defence',id);playSelectBeep();buzz(10)}
+    else toast('Tap one of your picks to swap it out.');
+    return;
+  }
+  socket.emit('select-defence',id);playSelectBeep();buzz(10);
+}
+function paintLockBar(){
+  if(!gs||!myData||gs.phase!=='selecting')return;
+  const d=myData,n=d.maxSelect,have=d.selected.length,pri=d.priority&&d.priority.length?d.priority:priorityOrder;
+  const active=[...d.carriedOver,...d.selected];
+  const order=pri.length===3?pri:PRIORITY_ORDER;
+  $('lb-cover').innerHTML=order.map((p,i)=>{
+    const covered=active.some(id=>protects(id,p));
+    return `<span class="lb-chip ${covered?'yes':i===0?'gap':''}">${covered?'✓':'✕'} ${PRIORITY_EMOJIS[p]} ${shortName(p)}</span>`;
+  }).join('');
+  const top=pri[0],warn=$('lb-warn');
+  const gap=top&&have===n&&!active.some(id=>protects(id,top));
+  warn.classList.toggle('hidden',!gap);
+  warn.textContent=gap?`Nothing you have protects ${shortName(top)}, your 1st priority.`:'';
+  const note=$('lb-note');
+  note.className='lb-note';
+  const ready=gs.ready?`${gs.ready.done} of ${gs.ready.total} players locked in`:'';
+  if(d.locked){
+    lbBtn.disabled=true;lbBtn.classList.add('done');lbBtn.textContent='✓ Locked in';
+    note.textContent=ready;
+  }else{
+    lbBtn.classList.remove('done');
+    if(have<n){lbBtn.disabled=true;lbBtn.textContent=`Pick ${n-have} more`;note.textContent='Tap a card to pick it. Tap it again to undo.'}
+    else{lbBtn.disabled=!!gs.paused;lbBtn.textContent='Lock in';note.textContent='You can still change your picks until you lock in.'}
+  }
+  if(gs.paused){lbBtn.disabled=true;note.textContent='Paused by the host'}
+  if(autoEndAt){const s=Math.max(1,Math.ceil((autoEndAt-Date.now())/1000));note.textContent=`Everyone's in. Attack in ${s}…`;note.className='lb-note countdown'}
+  main.style.paddingBottom=(lockBar.offsetHeight+16)+'px';
+}
+lbBtn.addEventListener('click',()=>{
+  if(!canPick()||myData.selected.length!==myData.maxSelect)return;
+  ensureAudio();socket.emit('lock-in');buzz([20,40,20]);
+  lbBtn.disabled=true;lbBtn.textContent='Locking in…';
 });
+let toastTimer=null;
+function toast(text){
+  const t=$('toast');
+  t.textContent=text;
+  t.style.bottom=lockBar.classList.contains('hidden')?'':(lockBar.offsetHeight+12)+'px';
+  t.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.add('hidden'),2200);
+}
 
+function maybeShowRoundIntro(){
+  if(introRound===gs.round)return;
+  introRound=gs.round;
+  // Not for someone coming back to a round they've already started
+  if(myData.selected.length||myData.locked)return;
+  const n=myData.maxSelect;
+  $('ri-round').textContent=`Round ${gs.round}`;
+  $('ri-title').textContent=gs.round===1?`Pick ${n} defences`:`Pick ${n} more defence${n>1?'s':''}`;
+  $('ri-sub').textContent=gs.round===1?'Choose what you think will stop the attacks. Change your mind as often as you like, then press Lock in.':gs.round===MAX_ROUNDS?'Last round. Your earlier picks stay in place.':'Your earlier picks stay in place.';
+  roundIntro.classList.remove('hidden');
+}
+$('ri-btn').addEventListener('click',()=>roundIntro.classList.add('hidden'));
+
+/* ---------- the attack: spin → attack → your result ---------- */
+function cancelSequence(){seqTimers.forEach(clearTimeout);seqTimers=[]}
+function seqStep(round,stage){if(seq.round===round){seq.stage=stage;render()}}
+function renderSequence(){
+  const r=gs.round;
+  if(seq.round!==r){
+    cancelSequence();
+    seq={round:r,stage:'wheel'};
+    const spinLeft=gs.phase==='spinning'?SPIN_DURATION-500:0;
+    seqTimers.push(setTimeout(()=>{
+      seqStep(r,'zoom');
+      seqTimers.push(setTimeout(()=>seqStep(r,'result'),3200));
+    },spinLeft));
+  }
+  if(seq.stage==='wheel')showScreen('wheel');
+  else if(seq.stage==='zoom'){showScreen('zoom');paintZoom()}
+  else if(seq.stage==='result'){
+    if(myData&&myData.lastAttack&&gs.phase==='reveal'){showScreen('result');paintResult(r)}
+    else if(resultRound===r)showScreen('result'); // next round's record can land before the new phase
+    else if(myData&&myData.eliminated&&gs.phase==='reveal'){showScreen('waiting');paintWaiting()}
+    else{showScreen('zoom');paintZoom()}
+  }else{showScreen('waiting');paintWaiting()}
+}
+function paintZoom(){
+  const a=gs.currentAttack;if(!a)return;
+  $('zr-icon').textContent=a.icon;
+  $('zr-name').textContent=a.name;
+  $('zr-plain').textContent=a.plain||a.desc||'';
+  $('zr-example').textContent=a.example?'For example: '+a.example:'';
+}
+function paintResult(round){
+  const la=myData.lastAttack,blocked=myData.lastResult==='blocked';
+  const totals=(gs.results||[])[round-1];
+  const sig=[round,la.id,blocked,totals&&totals.blocked,totals&&totals.faced].join('|');
+  if(sig===resultDrawn)return;
+  resultDrawn=sig;resultRound=round;
+  $('r-round').textContent=`Round ${round} result`;
+  $('verdict').className='verdict '+(blocked?'blocked':'breached');
+  $('v-icon').textContent=blocked?'🛡️':'💥';
+  $('v-label').textContent=blocked?'Blocked':'Breached';
+  $('v-detail').textContent=blocked?`Your ${la.blockedBy} stopped it.`:`Nothing you had in place stops ${la.name}.`;
+  const fine=$('v-prevent');
+  fine.classList.toggle('hidden',blocked);
+  fine.textContent=blocked?'':`ICO fine of ${money(ATTACK_COST)}. ${myData.budget>0?money(myData.budget)+' left.':'You are out of budget.'}`;
+  $('a-icon').textContent=la.icon;$('a-name').textContent=la.name;$('a-desc').textContent=la.plain||la.desc||'';
+  $('r-room').innerHTML=totals&&totals.faced?`${totals.blocked} of ${totals.faced} players blocked it<div class="r-bar"><i style="width:${Math.round(totals.blocked/totals.faced*100)}%"></i></div>`:'';
+  const mine=myData.defences||[];
+  const stoppers=DEFENCES.filter(x=>(EFFECTIVENESS[x.id]||[]).includes(la.id));
+  $('r-stops').innerHTML=`<div class="r-stops-label">What stops it</div>`+stoppers.map(x=>`<div class="r-stop${mine.includes(x.id)?' mine':''}"><div class="i">${x.icon}</div><div><b>${esc(x.name)}${mine.includes(x.id)?'<em>✓ You had this</em>':''}</b><span>${esc(x.plain||x.desc)}</span></div></div>`).join('');
+  $('result-card').scrollTop=0;
+  buzz(blocked?40:[60,60,60]);
+}
+$('result-btn').addEventListener('click',()=>{if(gs)seqStep(gs.round,'done')});
+
+/* ---------- final results ---------- */
+function paintGameOver(){
+  const d=myData;
+  const sig=[d.rank,d.score,d.totalPlayers,(gs.results||[]).map(x=>x&&x.blocked+'/'+x.faced).join()].join('|');
+  if(sig===overDrawn)return;
+  overDrawn=sig;
+  $('go-rank').textContent=`#${d.rank} of ${d.totalPlayers}`;
+  $('go-title').textContent=d.budget>0?'Mission complete':'System compromised';
+  const award=$('go-award');
+  award.className='go-award '+(d.award||'');
+  award.textContent=d.award?`${d.award} award`:'';
+  const top=d.priority&&d.priority[0];
+  const part=(label,pct,text)=>`<div class="go-part"><div class="go-part-top"><span>${label}</span><span>${pct}%</span></div><div class="go-part-bar"><i style="width:${pct}%"></i></div><p>${text}</p></div>`;
+  $('go-score').innerHTML=`<div class="go-score-top"><span>Your score</span><b>${d.score}</b></div>`+
+    part('Protecting your priorities',d.priorityPct||0,top?`Attacks you blocked, counting your 1st priority (${PRIORITY_EMOJIS[top]} ${esc(top)}) most.`:'You did not set priorities, so there were no priority points.')+
+    part('Speed',d.speedPct||0,'How quickly you finished your picks each round.')+
+    `<div class="go-formula">Score = 75% priorities + 25% speed. Players still standing rank above anyone out of budget; ties go to fewer breaches, then speed.</div>`;
+  const history=d.roundHistory||[];
+  let totBlocked=0,totFaced=0,worst=null;
+  $('go-attacks-list').innerHTML=history.map((r,i)=>{
+    const a=attackById(r.attackId);
+    const t=(gs.results||[])[i];
+    const pct=t&&t.faced?Math.round(t.blocked/t.faced*100):0;
+    if(t&&t.faced){totBlocked+=t.blocked;totFaced+=t.faced;if(!worst||pct<worst.pct)worst={pct,name:a.name}}
+    const had=r.active||[];
+    const chips=DEFENCES.filter(x=>(EFFECTIVENESS[x.id]||[]).includes(r.attackId)).map(x=>`<span class="ga-chip${had.includes(x.id)?' mine':''}">${x.icon} ${esc(x.short||x.name)}</span>`).join('');
+    const cls=r.blocked?'blocked':'breached';
+    return `<div class="go-attack-row"><div class="go-attack-main"><span class="ga-icon">${a.icon}</span><span class="ga-name">R${i+1} · ${esc(a.name)}</span><span class="ga-result ${cls}">${r.blocked?'✓ BLOCKED':'✕ BREACHED'}</span></div>`+
+      (t&&t.faced?`<div class="ga-bar"><i style="width:${pct}%"></i></div><div class="ga-room">${t.blocked} of ${t.faced} players blocked it</div>`:'')+
+      `<div class="ga-chips">${r.blocked?'Stopped by':'You needed one of'} ${chips}</div></div>`;
+  }).join('');
+  $('go-room').textContent=totFaced?`The room blocked ${totBlocked} of ${totFaced} attacks.${worst&&worst.pct<100?' Most missed: '+worst.name+'.':''}`:'';
+}
+
+/* ---------- keyboard (for testing on a computer) ---------- */
 document.addEventListener('keydown',e=>{
-  if(e.key==='f'||e.key==='F'){
-    if(!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{});
-    else document.exitFullscreen();
-  }
-  if(e.key==='n'||e.key==='N'||e.key==='Escape'){
-    if(!resultOverlay.classList.contains('hidden'))resultBtn.click();
-    else if(!gameoverOverlay.classList.contains('hidden')){}
-  }
+  if(e.target.tagName==='INPUT')return;
+  if(e.key==='f'||e.key==='F'){if(!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{});else document.exitFullscreen()}
+  if(e.key==='Escape'&&!SCREENS.result.classList.contains('hidden'))$('result-btn').click();
 });
 
-updateBudgetDisplay();
+/* ---------- start up ---------- */
+(function restore(){
+  const saved=loadRejoin();
+  if(saved&&!(urlCode&&saved.code!==urlCode)){
+    playerCode=saved.code||'';playerName=saved.name||'';rejoinToken=saved.token||'';
+    codeInput.value=playerCode;nameInput.value=playerName;
+  }else if(saved){
+    // A QR code for a different session: forget the old one so the new code is used
+    clearRejoin();
+  }
+  if(urlCode&&codeInput.value!==urlCode)codeInput.value=urlCode;
+  if(urlCode&&!nameInput.value)setTimeout(()=>nameInput.focus(),50);
+})();
+if(socket.connected)onPlayConnect();
+render();
 </script>
 </body>
 </html>

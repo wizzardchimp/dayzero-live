@@ -8,7 +8,7 @@ const logger = require('./logger');
 const backup = require('./backup');
 const insights = require('./insights');
 const { ATTACKS, DEFENCES, EFFECTIVENESS, PRIORITY_MAP,
-  ATTACK_COST, START_BUDGET, MAX_ROUNDS, SPIN_DURATION, DEFAULT_TIMER } = require('./public/shared');
+  ATTACK_COST, START_BUDGET, MAX_ROUNDS, SPIN_DURATION, DEFAULT_TIMER, RULES_VERSION } = require('./public/shared');
 
 const app = express();
 const server = http.createServer(app);
@@ -30,6 +30,8 @@ const LOBBY_IDS = (process.env.LOBBIES || 'A,B').split(',').map(s => s.trim().to
 const HOST_GRACE_MS = Number(process.env.HOST_GRACE_MS) || 5 * 60 * 1000; // host may drop out this long without losing the game
 const TAKEOVER_AFTER_MS = Number(process.env.TAKEOVER_AFTER_MS) || 30 * 1000; // host must be gone this long before someone else may take over
 const PRIORITY_TIMER = Number(process.env.PRIORITY_TIMER) || 120; // seconds to set priorities before Round 1 starts itself
+const AUTO_END_MS = Number(process.env.AUTO_END_MS) || 5000; // countdown once everyone still playing has locked in
+const AWAY_GRACE_MS = Number(process.env.AWAY_GRACE_MS) || 30 * 1000; // a dropped phone is waited for this long
 const IDLE_RESET_MS = 60 * 60 * 1000; // 1 hour
 
 /* ---------- helpers ---------- */
@@ -89,6 +91,13 @@ class Room {
       roundStartTimes: [],
       plannedAttacks: [],
       queuedNext: false,
+      paused: false,
+      pausedAt: null,
+      roundPausedMs: 0,
+      spinId: 0,
+      autoEndAt: null,
+      autoEndTimer: null,
+      results: [], // per-round totals, only filled in once the reel has stopped
     };
   }
 
@@ -176,9 +185,9 @@ class Room {
   }
 
   /* --- players --- */
-  flushPlayers() {
+  flushPlayers(reason = 'ended') {
     Object.keys(this.players).forEach(key => {
-      io.to(key).emit('flushed');
+      io.to(key).emit('flushed', { reason });
       const s = io.sockets.sockets.get(key);
       if (s) { s.leave(this.channel); s.data.roomId = null; }
       delete this.players[key];
@@ -208,7 +217,10 @@ class Room {
     p.roundHistory = [];
     p.priority = [];
     p.prioritySubmitTime = null;
-    p.roundSelectTimes = [null, null, null];
+    p.roundSelectMs = [null, null, null]; // active (un-paused) time of the final complete selection
+    p.fullAtMs = null;
+    p.locked = false;
+    p.pending = null;
     p.latePriority = false;
     p.disconnects = 0;
   }
@@ -245,17 +257,17 @@ class Room {
       sessionCode: g.sessionCode,
       lobbyId: this.id,
       lobbyName: this.name,
+      paused: g.paused,
+      ready: this.readiness(),
+      autoEndMs: g.autoEndAt ? Math.max(0, g.autoEndAt - Date.now()) : null,
+      results: g.results,
     };
   }
 
   calculateAward(player) {
     const game = this.game;
-    if (!player.priority || player.priority.length === 0) {
-      const b = Math.max(0, Math.min(100, Math.round((player.budget / START_BUDGET) * 100)));
-      return { award: '—', score: b, priorityPct: 0, speedPct: 0, budgetPct: b };
-    }
-
-    const prio = player.priority;
+    const prio = player.priority || [];
+    const hasPriority = prio.length === 3;
     const weights = [3, 2, 1];
     const history = player.roundHistory || [];
     let points = 0, maxPoints = 0;
@@ -271,24 +283,18 @@ class Room {
       });
     });
 
-    const prioPct = maxPoints > 0 ? Math.round((points / maxPoints) * 100) : 50;
+    // Never setting priorities earns no priority points (it used to score on budget, which could top the table)
+    const prioPct = !hasPriority ? 0 : maxPoints > 0 ? Math.round((points / maxPoints) * 100) : 50;
 
-    // Speed: averaged over every round the player took part in. A round where they
-    // never locked in a full selection counts as the slowest possible time.
-    let speedPct = 0;
+    // Speed: averaged over every round the player took part in. A round without a
+    // complete selection counts as the slowest possible time.
     const cap = (game.timerDuration || 120) * 1000;
-    const times = [];
-    history.forEach((_, idx) => {
-      const start = game.roundStartTimes[idx];
-      if (!start) return;
-      const t = (player.roundSelectTimes || [])[idx];
-      times.push(t ? Math.min(cap, Math.max(0, t - start)) : cap);
+    const times = history.map((_, idx) => {
+      const ms = (player.roundSelectMs || [])[idx];
+      return ms != null ? Math.min(cap, Math.max(0, ms)) : cap;
     });
-    if (times.length > 0) {
-      const avg = times.reduce((a, b) => a + b, 0) / times.length;
-      const norm = Math.max(0, Math.min(1, 1 - (avg / cap)));
-      speedPct = Math.round(norm * 100);
-    }
+    const avgMs = times.length ? times.reduce((a, b) => a + b, 0) / times.length : cap;
+    const speedPct = times.length ? Math.round(Math.max(0, Math.min(1, 1 - avgMs / cap)) * 100) : 0;
 
     const score = Math.round(prioPct * 0.75 + speedPct * 0.25);
 
@@ -296,7 +302,19 @@ class Room {
     if (score >= 78) award = 'Gold';
     else if (score >= 58) award = 'Silver';
 
-    return { award, score, priorityPct: prioPct, speedPct, budgetPct: 0 };
+    return { award, score, priorityPct: prioPct, speedPct, budgetPct: 0, avgMs };
+  }
+
+  // Final order: players still standing first, then score, fewest breaches and quickest picks
+  rankPlayers() {
+    return Object.values(this.players)
+      .map(p => ({ p, a: this.calculateAward(p) }))
+      .sort((x, y) =>
+        (Number(y.p.budget > 0) - Number(x.p.budget > 0)) ||
+        (y.a.score - x.a.score) ||
+        ((x.p.breaches || 0) - (y.p.breaches || 0)) ||
+        (x.a.avgMs - y.a.avgMs) ||
+        String(x.p.name).localeCompare(String(y.p.name)));
   }
 
   compileGameAudit() {
@@ -350,41 +368,104 @@ class Room {
     }
   }
 
-  getPlayersData() {
-    return Object.values(this.players).map(p => {
-      const awardInfo = this.game.phase === 'gameover' ? this.calculateAward(p) : { award: null, score: 0, priorityPct: 0 };
-      return {
-        id: p.id,
-        name: p.name,
-        connected: p.connected,
-        budget: p.budget,
-        eliminated: !!p.eliminated,
-        blocked: p.blocked,
-        breaches: p.breaches,
-        defences: [...p.carriedOver, ...p.selected],
-        selected: p.selected,
-        carriedOver: p.carriedOver,
-        maxSelect: p.maxSelect,
-        lastAttack: p.lastAttack,
-        lastResult: p.lastResult,
-        preventInfo: p.preventInfo,
-        priority: p.priority || [],
-        roundHistory: p.roundHistory || [],
-        award: awardInfo.award,
-        score: awardInfo.score,
-        prioritySubmitTime: p.prioritySubmitTime || null,
-        roundSelectTimes: p.roundSelectTimes || [],
-        priorityPct: awardInfo.priorityPct,
-        speedPct: awardInfo.speedPct || 0,
-        budgetPct: awardInfo.budgetPct || 0,
-      };
-    });
+  /* --- who we're still waiting for --- */
+  waitingOn() {
+    const now = Date.now();
+    return Object.values(this.players).filter(p => !p.eliminated &&
+      (p.connected || (p.disconnectedAt && now - p.disconnectedAt < AWAY_GRACE_MS)));
+  }
+
+  readiness() {
+    const phase = this.game.phase;
+    if (phase !== 'priority' && phase !== 'selecting') return null;
+    const list = this.waitingOn();
+    const done = phase === 'priority'
+      ? list.filter(p => p.priority && p.priority.length === 3).length
+      : list.filter(p => p.locked).length;
+    return { done, total: list.length };
+  }
+
+  everyoneIn() {
+    if (this.game.phase !== 'selecting' || this.game.paused) return false;
+    const list = this.waitingOn();
+    return list.length > 0 && list.every(p => p.locked);
+  }
+
+  // Ends the round shortly after the last player still in locks their picks
+  checkAutoEnd() {
+    const g = this.game;
+    if (!this.everyoneIn()) { this.cancelAutoEnd(); return; }
+    if (g.autoEndTimer) return;
+    g.autoEndAt = Date.now() + AUTO_END_MS;
+    g.autoEndTimer = setTimeout(() => {
+      this.cancelAutoEnd();
+      if (this.everyoneIn()) this.endRound();
+      else this.broadcast();
+    }, AUTO_END_MS);
+  }
+
+  cancelAutoEnd() {
+    clearTimeout(this.game.autoEndTimer);
+    this.game.autoEndTimer = null;
+    this.game.autoEndAt = null;
+  }
+
+  // Time spent choosing in this round, not counting any pause by the host
+  roundElapsedMs() {
+    const g = this.game;
+    const start = g.roundStartTimes[g.round - 1];
+    if (!start) return 0;
+    const now = g.paused && g.pausedAt ? g.pausedAt : Date.now();
+    return Math.max(0, now - start - g.roundPausedMs);
+  }
+
+  playerView(p, result) {
+    const a = result || { award: null, score: 0, priorityPct: 0, speedPct: 0 };
+    return {
+      id: p.id,
+      name: p.name,
+      connected: p.connected,
+      budget: p.budget,
+      eliminated: !!p.eliminated,
+      blocked: p.blocked,
+      breaches: p.breaches,
+      defences: [...p.carriedOver, ...p.selected],
+      selected: p.selected,
+      carriedOver: p.carriedOver,
+      maxSelect: p.maxSelect,
+      locked: !!p.locked,
+      lastAttack: p.lastAttack,
+      lastResult: p.lastResult,
+      preventInfo: p.preventInfo,
+      priority: p.priority || [],
+      roundHistory: p.roundHistory || [],
+      award: a.award,
+      score: a.score,
+      priorityPct: a.priorityPct,
+      speedPct: a.speedPct || 0,
+      rank: a.rank || null,
+      totalPlayers: a.totalPlayers || null,
+    };
+  }
+
+  // The facilitator's screen gets everyone. Each phone only ever gets its own record.
+  sendPlayers() {
+    const info = new Map();
+    if (this.game.phase === 'gameover') {
+      const ranked = this.rankPlayers();
+      ranked.forEach((x, i) => info.set(x.p, { ...x.a, rank: i + 1, totalPlayers: ranked.length }));
+    }
+    const views = Object.values(this.players).map(p => this.playerView(p, info.get(p)));
+    if (this.host && this.host.connected) io.to(this.host.socketId).emit('players-update', views);
+    views.forEach(v => io.to(v.id).emit('players-update', [v]));
   }
 
   broadcast() {
     this.lastActivity = Date.now();
+    this.checkAutoEnd();
+    // Records first, so every screen already has fresh data when the phase changes
+    this.sendPlayers();
     this.emit('game-state', this.getGameState());
-    this.emit('players-update', this.getPlayersData());
   }
 
   // Writes the running session (if any) to the log. Player names are never stored:
@@ -394,10 +475,9 @@ class Room {
     if (!log) return;
     this.sessionLog = null;
     try {
+      this.applyResults(); // if the game is ended mid-spin, still count that round
       const g = this.game;
-      const list = Object.values(this.players).map(p => ({ p, a: this.calculateAward(p) }))
-        .sort((x, y) => (y.a.score - x.a.score) || ((x.p.breaches || 0) - (y.p.breaches || 0)));
-      const players = list.map(({ p, a }, i) => {
+      const players = this.rankPlayers().map(({ p, a }, i) => {
         const hist = p.roundHistory || [];
         return {
           idx: i + 1, score: a.score, award: a.award, budget: p.budget, breaches: p.breaches || 0,
@@ -406,7 +486,7 @@ class Room {
           latePriority: !!p.latePriority, disconnects: p.disconnects || 0,
           defences: [...(p.carriedOver || []), ...(p.selected || [])],
           roundResults: hist.map(h => (h.blocked ? 1 : 0)),
-          selectSecs: (p.roundSelectTimes || []).map((t, r) => (t && g.roundStartTimes[r] ? Math.round((t - g.roundStartTimes[r]) / 1000) : null)),
+          selectSecs: (p.roundSelectMs || []).map(ms => (ms != null ? Math.round(ms / 1000) : null)),
         };
       });
       const rounds = [];
@@ -423,6 +503,7 @@ class Room {
         playerCount: players.length, roundsPlayed: rounds.length,
         durationSec: Math.round((Date.now() - log.startedAt) / 1000),
         priorityExpired: log.priorityExpired, priorityDurationSec: g.priorityDuration, players, rounds,
+        rulesVersion: RULES_VERSION,
       });
       logger.event('session-ended', this.id, { outcome, players: players.length, rounds: rounds.length });
     } catch (err) {
@@ -436,6 +517,7 @@ class Room {
     game.priorityRemaining = game.priorityDuration;
     this.emit('priority-timer', game.priorityRemaining);
     game.priorityInterval = setInterval(() => {
+      if (game.paused) return;
       game.priorityRemaining--;
       this.emit('priority-timer', Math.max(0, game.priorityRemaining));
       if (game.priorityRemaining <= 0) {
@@ -453,6 +535,7 @@ class Room {
     clearInterval(game.timerInterval);
     this.emit('timer-update', game.timerRemaining);
     game.timerInterval = setInterval(() => {
+      if (game.paused) return;
       game.timerRemaining--;
       this.emit('timer-update', game.timerRemaining);
       if (game.timerRemaining <= 0) this.endRound();
@@ -461,64 +544,86 @@ class Room {
 
   endRound() {
     const game = this.game;
-    clearInterval(game.timerInterval);
     if (game.phase !== 'selecting') return;
+    clearInterval(game.timerInterval);
+    this.cancelAutoEnd();
+    Object.values(this.players).forEach(p => {
+      if (p.eliminated) return;
+      const complete = p.selected.length === p.maxSelect;
+      if (!p.roundSelectMs) p.roundSelectMs = [null, null, null];
+      p.roundSelectMs[game.round - 1] = complete && p.fullAtMs != null ? p.fullAtMs : null;
+    });
+    game.paused = false;
+    game.pausedAt = null;
     game.phase = 'spinning';
     const attack = this.selectAttack();
     game.currentAttack = attack;
 
     Object.values(this.players).forEach(p => {
-      if (p.eliminated) {
-        p.lastAttack = null;
-        p.lastResult = null;
-        p.preventInfo = null;
-        return;
-      }
-      const allDefences = [...p.carriedOver, ...p.selected];
-      const blocker = allDefences.find(d => EFFECTIVENESS[d] && EFFECTIVENESS[d].includes(attack.id));
       p.lastAttack = null;
       p.lastResult = null;
       p.preventInfo = null;
-      const blocked = !!blocker;
-      if (blocker) {
+      if (p.eliminated) { p.pending = null; return; }
+      const active = [...p.carriedOver, ...p.selected];
+      const blocker = active.find(d => EFFECTIVENESS[d] && EFFECTIVENESS[d].includes(attack.id));
+      p.pending = { attackId: attack.id, blocker: blocker || null, active };
+    });
+
+    this.broadcast();
+
+    const spinId = ++game.spinId;
+    setTimeout(() => {
+      // Ignore if the game was reset while the reel was spinning
+      if (game.spinId !== spinId || game.phase !== 'spinning') return;
+      this.applyResults();
+      game.phase = 'reveal';
+      this.broadcast();
+      if (game.queuedNext) {
+        game.queuedNext = false;
+        this.startRound();
+      }
+    }, SPIN_DURATION);
+  }
+
+  // Results are worked out when the reel starts but only applied (and sent) when it
+  // stops, so no screen can give them away during the spin.
+  applyResults() {
+    const game = this.game;
+    let faced = 0, blockedCount = 0, attackId = null;
+    Object.values(this.players).forEach(p => {
+      const res = p.pending;
+      if (!res) return;
+      p.pending = null;
+      const attack = ATTACKS.find(a => a.id === res.attackId);
+      const info = { id: attack.id, name: attack.name, icon: attack.icon, desc: attack.desc, plain: attack.plain, example: attack.example };
+      if (res.blocker) {
         p.blocked++;
         p.lastResult = 'blocked';
-        p.lastAttack = { id: attack.id, name: attack.name, icon: attack.icon, desc: attack.desc, example: attack.example, blockedBy: defName(blocker) };
+        p.lastAttack = { ...info, blockedBy: defName(res.blocker), blockerId: res.blocker };
       } else {
         p.breaches++;
         p.budget = Math.max(0, p.budget - ATTACK_COST);
         if (p.budget <= 0) p.eliminated = true;
         p.lastResult = 'breached';
-        const preventers = Object.entries(EFFECTIVENESS)
-          .filter(([, attacks]) => attacks.includes(attack.id))
-          .map(([defId]) => defName(defId));
-        p.lastAttack = { id: attack.id, name: attack.name, icon: attack.icon, desc: attack.desc, example: attack.example, preventers };
+        p.lastAttack = { ...info, preventers: DEFENCES.filter(d => d.counters.includes(attack.id)).map(d => d.name) };
         p.preventInfo = `ICO fine of £${ATTACK_COST.toLocaleString()} imposed`;
       }
       if (!p.roundHistory) p.roundHistory = [];
-      p.roundHistory.push({ attackId: attack.id, blocked });
+      p.roundHistory.push({ attackId: attack.id, blocked: !!res.blocker, active: res.active });
+      faced++;
+      attackId = attack.id;
+      if (res.blocker) blockedCount++;
     });
-
-    this.broadcast();
-
-    const sessionCode = game.sessionCode;
-    setTimeout(() => {
-      // Ignore if the session was reset/rotated while the wheel was spinning
-      if (game.sessionCode !== sessionCode) return;
-      if (game.phase === 'spinning') {
-        game.phase = 'reveal';
-        this.broadcast();
-        if (game.queuedNext) {
-          game.queuedNext = false;
-          this.startRound();
-        }
-      }
-    }, SPIN_DURATION);
+    if (faced) game.results[game.round - 1] = { round: game.round, attackId, faced, blocked: blockedCount };
   }
 
   startRound() {
     const game = this.game;
     clearInterval(game.priorityInterval);
+    this.cancelAutoEnd();
+    game.paused = false;
+    game.pausedAt = null;
+    game.roundPausedMs = 0;
     game.round++;
     if (game.round > MAX_ROUNDS) {
       game.phase = 'gameover';
@@ -533,6 +638,8 @@ class Room {
     game.currentAttack = null;
 
     Object.values(this.players).forEach(p => {
+      p.locked = false;
+      p.fullAtMs = null;
       if (p.eliminated) return;
       p.carriedOver = [...p.carriedOver, ...p.selected];
       p.selected = [];
@@ -556,6 +663,9 @@ class Room {
     game.usedAttacks = [];
     game.currentAttack = null;
     game.queuedNext = false;
+    game.paused = false;
+    game.pausedAt = null;
+    game.results = [];
     // Pre-draw 3 attacks: one from each priority bucket, shuffled
     const buckets = [
       ['ransomware', 'insider', 'social_eng'],
@@ -579,6 +689,13 @@ class Room {
     this.finishSession('returned-to-lobby'); // no-op if the session already finished
     clearInterval(game.timerInterval);
     clearInterval(game.priorityInterval);
+    this.cancelAutoEnd();
+    game.spinId++; // cancels any reel still spinning
+    game.paused = false;
+    game.pausedAt = null;
+    game.roundPausedMs = 0;
+    game.results = [];
+    game.timerDuration = DEFAULT_TIMER;
     game.priorityRemaining = game.priorityDuration;
     game.phase = 'lobby';
     game.round = 0;
@@ -731,8 +848,9 @@ io.on('connection', (socket) => {
     }
     existing.id = socket.id;
     existing.connected = true;
+    existing.disconnectedAt = null;
     if (!existing.rejoinToken) existing.rejoinToken = newToken();
-    if (!existing.roundSelectTimes) existing.roundSelectTimes = [null, null, null];
+    if (!existing.roundSelectMs) existing.roundSelectMs = [null, null, null];
     room.players[socket.id] = existing;
     socket.emit('joined', { id: socket.id, rejoinToken: existing.rejoinToken, name: existing.name });
     room.broadcast();
@@ -750,7 +868,7 @@ io.on('connection', (socket) => {
       const old = rooms.get(socket.data.roomId);
       if (old) {
         socket.leave(old.channel);
-        if (old.players[socket.id]) { old.players[socket.id].connected = false; old.broadcast(); }
+        if (old.players[socket.id]) { Object.assign(old.players[socket.id], { connected: false, disconnectedAt: Date.now() }); old.broadcast(); }
       }
     }
     socket.data.roomId = room.id;
@@ -771,31 +889,19 @@ io.on('connection', (socket) => {
       reclaim(room, existing);
       return;
     }
-    if (game.phase !== 'lobby' && game.phase !== 'priority') {
-      // New players can't join once Round 1 has started (existing players can still reconnect above).
+    // New players can join up to the moment Round 1's reel starts; they still play all three rounds.
+    // (Existing players can reconnect at any time, above.)
+    const joinOpen = game.phase === 'lobby' || game.phase === 'priority' || (game.phase === 'selecting' && game.round === 1);
+    if (!joinOpen) {
       logger.event('join-refused-late', room.id, { phase: game.phase });
-      socket.emit('joined', { id: socket.id, error: 'This game has already started — wait for the next one' });
+      socket.emit('joined', { id: socket.id, error: 'The first attack has already happened. You can join the next game.' });
       return;
     }
     const rejoinToken = newToken();
-    room.players[socket.id] = {
-      id: socket.id,
-      name: cleanName,
-      connected: true,
-      selected: [],
-      carriedOver: [],
-      budget: START_BUDGET,
-      blocked: 0,
-      breaches: 0,
-      lastAttack: null,
-      lastResult: null,
-      preventInfo: null,
-      maxSelect: game.round === 3 ? 1 : 2,
-      roundHistory: [],
-      priority: [],
-      rejoinToken,
-      roundSelectTimes: [null, null, null],
-    };
+    const player = { id: socket.id, name: cleanName, connected: true, disconnectedAt: null, rejoinToken };
+    room.resetPlayer(player);
+    player.maxSelect = game.round === 3 ? 1 : 2;
+    room.players[socket.id] = player;
     socket.emit('joined', { id: socket.id, rejoinToken, name: cleanName });
     room.broadcast();
     console.log(`[${room.id}] ${cleanName} joined`);
@@ -846,10 +952,28 @@ io.on('connection', (socket) => {
     if (room) room.resetGame();
   });
 
+  // Facilitator pauses or resumes the timers. Pause time never counts against anyone's speed.
+  socket.on('toggle-pause', () => {
+    const room = hostRoom();
+    if (!room) return;
+    const g = room.game;
+    if (g.phase !== 'selecting' && g.phase !== 'priority') return;
+    if (g.paused) {
+      if (g.phase === 'selecting') g.roundPausedMs += Date.now() - g.pausedAt;
+      g.paused = false;
+      g.pausedAt = null;
+    } else {
+      g.paused = true;
+      g.pausedAt = Date.now();
+    }
+    logger.event(g.paused ? 'paused' : 'resumed', room.id, { phase: g.phase });
+    room.broadcast();
+  });
+
   socket.on('flush-players', () => {
     const room = hostRoom();
     if (!room) return;
-    room.flushPlayers();
+    room.flushPlayers('ended');
     room.game.sessionCode = genUniqueCode();
     room.broadcast();
   });
@@ -869,7 +993,7 @@ io.on('connection', (socket) => {
     if (!room) return;
     const p = room.players[playerId];
     if (p) {
-      io.to(playerId).emit('flushed');
+      io.to(playerId).emit('flushed', { reason: 'removed' });
       const s = io.sockets.sockets.get(playerId);
       if (s) { s.leave(room.channel); s.data.roomId = null; }
       delete room.players[playerId];
@@ -877,26 +1001,35 @@ io.on('connection', (socket) => {
     }
   });
 
+  // A player can change their picks until they lock in (or the round ends)
+  const canPick = (room, p) => !!(p && !p.eliminated && !p.locked && room.game.phase === 'selecting' && !room.game.paused);
+
   socket.on('select-defence', (defenceId) => {
     const room = roomOf();
     const p = room && room.players[socket.id];
-    if (!p || p.eliminated || room.game.phase !== 'selecting') return;
+    if (!canPick(room, p)) return;
     if (!DEFENCES.some(d => d.id === defenceId)) return;
     if (p.selected.includes(defenceId)) return;
     if (p.selected.length >= p.maxSelect) return;
     if (p.carriedOver.includes(defenceId)) return;
-    if (!p.roundSelectTimes) p.roundSelectTimes = [null, null, null];
     p.selected.push(defenceId);
-    if (p.selected.length === p.maxSelect && !p.roundSelectTimes[room.game.round - 1]) {
-      p.roundSelectTimes[room.game.round - 1] = Date.now();
-    }
+    if (p.selected.length === p.maxSelect) p.fullAtMs = room.roundElapsedMs();
+    room.broadcast();
+  });
+
+  socket.on('lock-in', () => {
+    const room = roomOf();
+    const p = room && room.players[socket.id];
+    if (!canPick(room, p) || p.selected.length !== p.maxSelect) return;
+    if (p.fullAtMs == null) p.fullAtMs = room.roundElapsedMs();
+    p.locked = true;
     room.broadcast();
   });
 
   socket.on('set-priority', (priority) => {
     const room = roomOf();
     const p = room && room.players[socket.id];
-    if (!p || (room.game.phase !== 'priority' && room.game.phase !== 'selecting')) return;
+    if (!p || p.eliminated || (room.game.phase !== 'priority' && room.game.phase !== 'selecting')) return;
     if (!Array.isArray(priority) || priority.length !== 3) return;
     if (new Set(priority).size !== 3) return;
     const validPriorities = Object.keys(PRIORITY_MAP);
@@ -913,12 +1046,16 @@ io.on('connection', (socket) => {
   socket.on('deselect-defence', (defenceId) => {
     const room = roomOf();
     const p = room && room.players[socket.id];
-    if (!p || p.eliminated || room.game.phase !== 'selecting') return;
-    if (p.selected.length >= p.maxSelect) return;
+    if (!canPick(room, p)) return;
     const idx = p.selected.indexOf(defenceId);
-    if (idx >= 0) p.selected.splice(idx, 1);
+    if (idx < 0) return;
+    p.selected.splice(idx, 1);
+    p.fullAtMs = null;
     room.broadcast();
   });
+
+  // Phones use this to check the connection is really alive after waking up
+  socket.on('hello', (ack) => { if (typeof ack === 'function') ack({ ok: true }); });
 
   socket.on('disconnect', () => {
     const room = roomOf();
@@ -931,8 +1068,13 @@ io.on('connection', (socket) => {
     if (p) {
       console.log(`[${room.id}] ${p.name} disconnected`);
       p.connected = false;
+      p.disconnectedAt = Date.now();
       p.disconnects = (p.disconnects || 0) + 1;
       room.broadcast();
+      // If they don't come back soon, stop holding the round open for them
+      setTimeout(() => {
+        if ((room.game.phase === 'selecting' || room.game.phase === 'priority') && !p.connected) room.broadcast();
+      }, AWAY_GRACE_MS + 200);
     }
   });
 });
