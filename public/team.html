@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
+<title>Day Zero — Exercise team</title>
+<script src="/socket.io/socket.io.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f0f2f5;--card:#fff;--accent:#6d28d9;--accent-light:#ede9fe;--green:#10b981;--green-dark:#047857;--green-light:#d1fae5;--orange:#f59e0b;--orange-dark:#b45309;--orange-light:#fef3c7;--red:#ef4444;--red-dark:#b91c1c;--red-light:#fee2e2;--text:#1e293b;--text2:#475569;--text3:#64748b;--border:#e2e8f0;--hh:56px}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;min-height:100dvh;overflow:hidden;-webkit-tap-highlight-color:transparent;line-height:1.4}
+button{font-family:inherit;color:inherit;cursor:pointer;border:none;background:none}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hidden{display:none!important}
+.header{position:fixed;top:0;left:0;right:0;z-index:50;height:calc(var(--hh) + env(safe-area-inset-top));padding:env(safe-area-inset-top) 12px 0;display:flex;align-items:center;justify-content:space-between;gap:8px;background:rgba(255,255,255,.97);border-bottom:1px solid var(--border)}
+.header h1{font-size:15px;font-weight:900;white-space:nowrap}
+.header h1 span{font-weight:700;color:var(--accent);font-size:12px;margin-left:6px}
+.header-right{display:flex;align-items:center;gap:9px;min-width:0}
+.timer{font-size:18px;font-weight:900;font-variant-numeric:tabular-nums}
+.timer.warning{color:var(--orange-dark)}
+.timer.danger{color:var(--red)}
+.timer.up{font-size:13px;color:var(--red)}
+.badge{background:var(--accent-light);color:var(--accent);padding:4px 10px;border-radius:20px;font-weight:800;font-size:11px;letter-spacing:.4px;text-transform:uppercase;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;background:#94a3b8;flex-shrink:0}
+.dot.ready{background:var(--green)}
+.dot.off{background:var(--red)}
+.banner{position:fixed;left:12px;right:12px;top:calc(var(--hh) + env(safe-area-inset-top) + 8px);z-index:300;border-radius:12px;padding:11px 14px;font-size:14px;font-weight:700;text-align:center;box-shadow:0 8px 40px rgba(0,0,0,.12);max-width:520px;margin:0 auto}
+.net{background:var(--red-dark);color:#fff}
+.paused{background:var(--orange-light);color:var(--orange-dark);border:1px solid var(--orange);z-index:200}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(140px + env(safe-area-inset-bottom));z-index:310;margin:0 auto;max-width:420px;background:#0f172a;color:#fff;border-radius:12px;padding:12px 14px;font-size:14px;font-weight:600;text-align:center}
+
+.main{position:fixed;top:calc(var(--hh) + env(safe-area-inset-top));left:0;right:0;bottom:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 12px calc(28px + env(safe-area-inset-bottom))}
+.wrap{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:9px}
+.kicker{font-size:11.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+h2{font-size:22px;font-weight:900;line-height:1.2}
+h3{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--text3);margin-top:6px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px 14px;font-size:14.5px}
+.card ul{padding-left:18px;margin-top:4px;font-size:13.5px;color:var(--text2)}
+.card .sub{font-size:12px;font-weight:800;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-top:8px}
+.carry{background:var(--accent-light);border:1px solid #c4b5fd;border-radius:14px;padding:11px 13px}
+.carry ul{list-style:none;margin-top:6px}
+.carry li{display:flex;gap:8px;font-size:13.5px;margin-top:5px}
+.mark{flex:none;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:900;color:#fff;margin-top:1px}
+.mark.y{background:var(--green-dark)}.mark.n{background:var(--orange-dark)}
+.ask{font-size:18px;font-weight:900;line-height:1.3;margin-top:4px}
+.ask small{display:block;font-size:13px;font-weight:600;color:var(--text2);margin-top:2px}
+
+.opt{display:grid;grid-template-columns:28px minmax(0,1fr) 24px;gap:9px;align-items:start;width:100%;text-align:left;background:var(--card);border:2px solid var(--border);border-radius:14px;padding:10px 11px}
+.opt:active{transform:scale(.985)}
+.opt .ic{font-size:20px;line-height:1.25}
+.opt b{display:block;font-size:15px;line-height:1.28}
+.opt small{display:block;font-size:12.5px;color:var(--text2);margin-top:2px}
+.opt .tick{width:24px;height:24px;border-radius:8px;border:2px solid #cbd5e1;display:grid;place-items:center;font-size:14px;font-weight:900;color:#fff}
+.opt[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-light)}
+.opt[aria-pressed="true"] .tick{background:var(--accent);border-color:var(--accent)}
+.opt.dim{opacity:.5}
+
+.lock-bar{position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--card);border-top:1px solid var(--border);box-shadow:0 -8px 30px rgba(0,0,0,.08);padding:8px 14px calc(8px + env(safe-area-inset-bottom))}
+.lb-inner{max-width:520px;margin:0 auto}
+.lb-btn{width:100%;min-height:48px;border-radius:12px;font-size:17px;font-weight:800;background:linear-gradient(135deg,#7c3aed,#5b21b6);color:#fff}
+.lb-btn:disabled{background:#e2e8f0;color:#475569;cursor:default}
+.lb-btn.done:disabled{background:var(--green-light);color:var(--green-dark)}
+.lb-row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:5px;min-height:20px;font-size:12.5px;color:var(--text3);font-weight:600}
+.lb-change{font-size:13px;font-weight:800;color:var(--accent);text-decoration:underline;white-space:nowrap;padding:2px 0}
+
+.verdict{border-radius:14px;border:2px solid var(--t);background:color-mix(in srgb,var(--t) 12%,#fff);padding:13px 15px}
+.verdict h2{color:color-mix(in srgb,var(--t) 62%,#000)}
+.verdict p{font-size:14.5px;margin-top:4px}
+.verdict ul{padding-left:18px;font-size:14px;margin-top:6px}
+.tone-good{--t:#10b981}.tone-ok{--t:#ca8a04}.tone-warn{--t:#ea580c}.tone-bad{--t:#dc2626}.tone-mixed{--t:#ca8a04}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;background:var(--card);border:1px solid var(--border);border-left:5px solid var(--t);border-radius:12px;padding:9px 12px;font-size:14px}
+.row b{display:block;line-height:1.3}
+.row small{display:block;font-size:12.5px;color:var(--text2);margin-top:1px}
+.pill{font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:.04em;border-radius:999px;padding:3px 9px;white-space:nowrap;color:color-mix(in srgb,var(--t) 62%,#000);background:color-mix(in srgb,var(--t) 15%,#fff);border:1px solid var(--t)}
+.event{background:var(--card);border:1px solid var(--border);border-left:5px solid var(--t);border-radius:12px;padding:10px 12px}
+.event-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.event-when{font-size:11.5px;font-weight:900;text-transform:uppercase;color:var(--text3)}
+.event b{display:block;font-size:14.5px;margin-top:4px;line-height:1.3}
+.event p{font-size:13.5px;color:var(--text2);margin-top:3px}
+.extra{font-size:13.5px;color:var(--orange-dark);font-weight:700}
+.choice{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:10px 12px;font-size:13.5px}
+.choice b{display:block;font-size:14.5px;line-height:1.3;margin-bottom:4px}
+.choice p{color:var(--text2)}
+.ci{margin-right:6px}
+.tag{display:inline-block;font-size:10.5px;font-weight:900;text-transform:uppercase;letter-spacing:.05em;border-radius:5px;padding:1px 7px;margin-right:6px;color:#fff}
+.tag.good{background:var(--green-dark)}.tag.trap{background:var(--red-dark)}.tag.costly{background:var(--orange-dark)}
+.missed{font-size:13.5px;color:var(--text2);padding-left:20px}
+.missed li{margin-top:3px}
+.watch{text-align:center;font-size:13.5px;color:var(--text3);font-weight:600;padding:6px 0}
+.tally{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.tally div{background:color-mix(in srgb,var(--t) 12%,#fff);border:2px solid var(--t);border-radius:12px;text-align:center;padding:8px 4px}
+.tally strong{display:block;font-size:28px;line-height:1.1}
+.tally span{font-size:10.5px;font-weight:900;text-transform:uppercase}
+.takeaways{padding-left:20px;font-size:15px}
+.takeaways li{margin-top:6px}
+
+.screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+.join{z-index:200;background:rgba(15,23,42,.55)}
+.join-card{background:var(--card);border-radius:16px;padding:26px 20px;text-align:center;max-width:380px;width:92%}
+.join-card h2{margin-bottom:6px}
+.join-card p{color:var(--text2);font-size:15px;margin-bottom:16px}
+.join-card input{width:100%;padding:14px 16px;font-size:17px;font-weight:600;border:2px solid var(--border);border-radius:10px;outline:none;text-align:center;font-family:inherit;min-height:48px;margin-bottom:10px}
+.join-card input:focus{border-color:var(--accent)}
+#code-input{letter-spacing:4px}
+#code-input::placeholder{letter-spacing:0}
+.join-btn{width:100%;padding:14px;font-size:17px;font-weight:800;border-radius:10px;background:linear-gradient(135deg,#7c3aed,#5b21b6);color:#fff;min-height:52px}
+.join-error{color:var(--red-dark);background:var(--red-light);border-radius:10px;font-size:14px;font-weight:600;margin-top:10px;padding:10px 12px}
+.join-error.info{color:var(--orange-dark);background:var(--orange-light)}
+.connecting{color:var(--text3);font-size:13px;margin-top:10px}
+.waiting{text-align:center;padding-top:6vh}
+.waiting .big{font-size:46px}
+.how{display:flex;flex-direction:column;gap:8px;text-align:left;margin-top:14px}
+.how div{display:flex;gap:10px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:11px 12px;font-size:14px;color:var(--text2)}
+.how i{flex:none;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font-style:normal;font-size:12px;font-weight:800;display:grid;place-items:center}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (max-width:360px){.header h1 span{display:none}}
+</style>
+</head>
+<body>
+<header class="header">
+  <h1>DAY ZERO<span>Exercise</span></h1>
+  <div class="header-right">
+    <div class="timer hidden" id="timer"></div>
+    <div class="badge hidden" id="badge"></div>
+    <div class="dot" id="dot" title="Connection"></div>
+  </div>
+</header>
+
+<div class="banner net hidden" id="net-banner" role="status">Connection lost. Reconnecting…</div>
+<div class="banner paused hidden" id="pause-banner" role="status">⏸ Paused by the facilitator</div>
+<div class="toast hidden" id="toast" role="status"></div>
+
+<main class="main" id="main"><div class="wrap" id="wrap"></div></main>
+
+<div class="lock-bar hidden" id="lock-bar">
+  <div class="lb-inner">
+    <button class="lb-btn" id="lb-btn" disabled>Choose</button>
+    <div class="lb-row"><span id="lb-note"></span><button class="lb-change hidden" id="lb-change">Change our choices</button></div>
+  </div>
+</div>
+
+<div class="screen join" id="join-screen">
+  <form class="join-card" id="join-form" novalidate>
+    <h2>Day Zero exercise</h2>
+    <p>One phone per team works well. Enter the code on the big screen and your team name.</p>
+    <input id="code-input" type="text" placeholder="3-digit code" aria-label="3-digit code" maxlength="3" inputmode="numeric" pattern="[0-9]*" autocomplete="off">
+    <input id="name-input" type="text" placeholder="Team name, e.g. Table 1" aria-label="Team name" maxlength="20" autocomplete="off">
+    <button class="join-btn" id="join-btn" type="submit">Join the exercise</button>
+    <div class="join-error hidden" id="join-error" role="alert"></div>
+    <div class="connecting" id="connecting">Connecting…</div>
+  </form>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const li=items=>items.map(t=>`<li>${esc(t)}</li>`).join('');
+const formatTime=s=>{s=Math.max(0,s|0);return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`};
+const KIND={good:'Helps',trap:'Trap',costly:'Costly'};
+const EVENT_LABEL={good:'Ready',mixed:'Partly ready',bad:'Caught out'};
+const SAVE_KEY='dz-team-rejoin';
+const TAP_COOLDOWN_MS=300;
+
+const socket=io();
+let playerId=null,playerName='',playerCode='',rejoinToken='',autoJoin=false;
+let me=null,gs=null,left=null,tapLock=0;
+let drawn='',drawnStep='';
+let urlCode='';
+try{urlCode=(new URLSearchParams(location.search).get('code')||'').trim().slice(0,3)}catch(e){}
+
+function saveRejoin(){try{localStorage.setItem(SAVE_KEY,JSON.stringify({code:playerCode,name:playerName,token:rejoinToken}))}catch(e){}}
+function loadRejoin(){try{return JSON.parse(localStorage.getItem(SAVE_KEY)||'null')}catch(e){return null}}
+function clearRejoin(){rejoinToken='';try{localStorage.removeItem(SAVE_KEY)}catch(e){}}
+
+/* ---------- keep the phone awake ---------- */
+let wakeLock=null,wakeBusy=false;
+async function keepAwake(){
+  if(!('wakeLock' in navigator)||wakeLock||wakeBusy||document.visibilityState!=='visible')return;
+  wakeBusy=true;
+  try{wakeLock=await navigator.wakeLock.request('screen');wakeLock.addEventListener('release',()=>{wakeLock=null})}catch(e){}
+  wakeBusy=false;
+}
+function letSleep(){if(wakeLock){wakeLock.release().catch(()=>{});wakeLock=null}}
+document.addEventListener('pointerdown',()=>{if(playerId)keepAwake()});
+const buzz=ms=>{if(navigator.vibrate)navigator.vibrate(ms)};
+
+/* ---------- connection ---------- */
+let netTimer=null;
+function showNet(text){const b=$('net-banner');b.textContent=text;b.classList.remove('hidden')}
+function hideNet(){clearTimeout(netTimer);$('net-banner').classList.add('hidden')}
+socket.on('disconnect',()=>{
+  $('dot').className='dot off';
+  $('connecting').textContent='Connection lost. Reconnecting…';
+  if(playerId||(playerName&&playerCode)){
+    showNet('Connection lost. Reconnecting…');
+    clearTimeout(netTimer);
+    netTimer=setTimeout(()=>showNet('Still reconnecting… check your Wi-Fi or mobile data.'),10000);
+  }
+});
+function onConnect(){
+  $('dot').className='dot ready';
+  if(playerName&&playerCode){
+    autoJoin=true;
+    $('connecting').textContent='Rejoining…';
+    socket.emit('ex-join',playerCode,playerName,rejoinToken);
+  }else{
+    hideNet();
+    $('connecting').textContent='Connected.';
+  }
+}
+socket.on('connect',onConnect);
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState!=='visible')return;
+  if(playerId)keepAwake();
+  if(socket.disconnected){socket.connect();return}
+  // Phones can wake up with a connection that is dead without knowing it: check it, and rebuild if needed
+  socket.timeout(4000).emit('hello',err=>{if(err&&socket.connected&&socket.io.engine)socket.io.engine.close()});
+});
+
+/* ---------- joining ---------- */
+function joinMessage(msg,kind){
+  const el=$('join-error');
+  el.textContent=msg||'';
+  el.className='join-error'+(kind==='info'?' info':'')+(msg?'':' hidden');
+}
+function resetJoinButton(){$('join-btn').disabled=false;$('join-btn').textContent='Join the exercise'}
+function backToJoin(message,kind,keepCode,keepName){
+  clearRejoin();letSleep();hideNet();
+  playerId=null;playerName='';playerCode='';me=null;gs=null;drawn='';
+  $('code-input').value=keepCode||'';
+  $('name-input').value=keepName||'';
+  joinMessage(message,kind);
+  resetJoinButton();
+  $('connecting').textContent=socket.connected?'Connected.':'Reconnecting…';
+  render();
+}
+$('join-form').addEventListener('submit',e=>{
+  e.preventDefault();
+  const code=$('code-input').value.trim(),name=$('name-input').value.trim();
+  joinMessage('');
+  if(!/^\d{3}$/.test(code)){joinMessage('Enter the 3-digit code on the big screen.');$('code-input').focus();return}
+  if(!name){joinMessage('Enter your team name.');$('name-input').focus();return}
+  playerCode=code;playerName=name;autoJoin=false;
+  $('join-btn').disabled=true;$('join-btn').textContent='Joining…';
+  socket.emit('ex-join',playerCode,playerName,rejoinToken);
+});
+socket.on('joined',data=>{
+  if(data.redirect){ // the code is for one of the game lobbies
+    try{sessionStorage.setItem('dz-name',playerName)}catch(e){}
+    location.replace(data.redirect);
+    return;
+  }
+  if(data.error){
+    const bad=data.error==='Invalid session code',name=$('name-input').value||playerName;
+    if(bad&&autoJoin)backToJoin('Your last session has ended. Enter the code on the big screen.','info',urlCode!==playerCode?urlCode:'',name);
+    else backToJoin(bad?"That code isn't live. Check the code on the big screen.":data.error,null,playerCode||urlCode,name);
+    return;
+  }
+  autoJoin=false;
+  playerId=data.id;
+  if(data.rejoinToken)rejoinToken=data.rejoinToken;
+  if(data.name)playerName=data.name;
+  saveRejoin();hideNet();joinMessage('');resetJoinButton();
+  keepAwake();
+  render();
+});
+socket.on('flushed',info=>{
+  if(info&&info.reason==='removed')backToJoin('The facilitator removed your team from this exercise.','info',playerCode,'');
+  else backToJoin('The facilitator ended this session. To join the next one, scan the new QR code or type the new code.','info','',playerName);
+});
+socket.on('session-taken',()=>backToJoin('This team name has just joined on another phone.','info',playerCode,''));
+
+/* ---------- updates ---------- */
+socket.on('players-update',list=>{
+  const mine=list.find(p=>p.id===playerId);
+  if(!mine)return;
+  me=mine;
+  render();
+});
+socket.on('game-state',next=>{
+  if(next.mode!=='exercise')return;
+  const prev=gs;
+  gs=next;
+  left=next.timerRemaining;
+  if(prev&&prev.phase!==next.phase&&next.phase==='selecting'&&playerId)buzz(60);
+  render();
+});
+socket.on('timer-update',s=>{left=s;paintTimer();paintLockBar();if(s===30&&gs&&gs.phase==='selecting'&&me&&!me.locked)buzz([60,40,60])});
+
+/* ---------- choosing ---------- */
+const canChoose=()=>!!(gs&&gs.phase==='selecting'&&!gs.paused&&me&&!me.locked&&me.picks);
+$('wrap').addEventListener('click',e=>{
+  const card=e.target.closest('.opt');
+  if(!card)return;
+  if(!canChoose()){
+    if(me&&me.locked)toast('You’ve locked in. Tap “Change our choices” first.');
+    return;
+  }
+  const now=Date.now();if(now<tapLock)return;tapLock=now+TAP_COOLDOWN_MS;
+  const id=card.dataset.id;
+  if(me.picks.includes(id)){socket.emit('ex-deselect',id);buzz(10);return}
+  if(me.picks.length>=gs.stage.pick){toast('Tap one of your choices to swap it out.');return}
+  socket.emit('ex-select',id);buzz(10);
+});
+$('lb-btn').addEventListener('click',()=>{
+  if(!canChoose()||me.picks.length!==gs.stage.pick)return;
+  socket.emit('ex-lock');buzz([20,40,20]);
+});
+$('lb-change').addEventListener('click',()=>socket.emit('ex-unlock'));
+let toastTimer=null;
+function toast(text){
+  const t=$('toast');
+  t.textContent=text;
+  t.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.add('hidden'),2400);
+}
+
+/* ---------- screens ---------- */
+const carryHtml=list=>list&&list.length?`<div class="carry"><div class="kicker">Carried over from earlier</div><ul>${list.map(x=>`<li><span class="mark ${x.good?'y':'n'}">${x.good?'✓':'!'}</span><span>${esc(x.text)}</span></li>`).join('')}</ul></div>`:'';
+const choiceHtml=c=>`<div class="choice"><b><span class="ci">${c.icon}</span>${esc(c.title)}</b><p><span class="tag ${c.kind}">${KIND[c.kind]}</span>${esc(c.why)}</p></div>`;
+const verdictHtml=(tone,title,text,extra='')=>`<div class="verdict tone-${tone}"><h2>${esc(title)}</h2>${text?`<p>${esc(text)}</p>`:''}${extra}</div>`;
+const rowHtml=(tone,title,sub,label)=>`<div class="row tone-${tone}"><div><b>${esc(title)}</b>${sub?`<small>${esc(sub)}</small>`:''}</div><span class="pill">${esc(label)}</span></div>`;
+const eventHtml=e=>`<div class="event tone-${e.tone}"><div class="event-top"><span class="event-when">${esc(e.when)}</span><span class="pill">${EVENT_LABEL[e.tone]}</span></div><b><span class="ci">${e.icon}</span>${esc(e.what)}</b><p>${esc(e.text)}</p></div>`;
+const tallyHtml=t=>`<div class="tally">${['good','mixed','bad'].map(k=>`<div class="tone-${k}"><strong>${t[k]}</strong><span>${EVENT_LABEL[k]}</span></div>`).join('')}</div>`;
+
+function waitingHtml(){
+  return `<div class="waiting"><div class="big">✅</div><h2>You’re in, ${esc(playerName)}!</h2><p class="watch">Watch the big screen. The facilitator starts when every team has joined.</p></div>
+    <div class="how"><div><i>1</i><span><b>Talk it through</b> as a team.</span></div><div><i>2</i><span><b>Choose your actions</b> at each stage, then press Lock in.</span></div><div><i>3</i><span><b>See what could happen</b>, then discuss it with the room.</span></div></div>`;
+}
+function decideHtml(){
+  const s=gs.stage,picks=me.picks||[],full=picks.length>=s.pick;
+  return `<div class="kicker">Stage ${s.n} of 3 · ${esc(s.tag)}</div><h2>${esc(s.title)}</h2>
+    <div class="card">${esc(s.brief)}<div class="sub">What you know</div><ul>${li(s.know)}</ul><div class="sub">What you don’t know</div><ul>${li(s.unknown)}</ul></div>
+    ${s.n>1?carryHtml(me.carry):''}
+    <div class="ask">${esc(s.question)}<small>Choose ${s.pick}.</small></div>
+    ${s.cards.map(c=>{const on=picks.includes(c.id);return `<button class="opt${!on&&(full||me.locked)?' dim':''}" data-id="${c.id}" aria-pressed="${on}"><span class="ic">${c.icon}</span><span><b>${esc(c.title)}</b><small>${esc(c.detail)}</small></span><span class="tick">${on?'✓':''}</span></button>`}).join('')}`;
+}
+function revealHtml(){
+  const n=gs.round,r=me.result;
+  if(!r)return '<p class="watch">Getting your results…</p>';
+  let h=`<div class="kicker">Stage ${n} · ${n===1?'What happened':n===2?'Where you stand':'What happens next'}</div>`;
+  if(n===1){
+    h+=verdictHtml(r.out.tone,r.out.title,r.out.text,r.hits.length?`<ul>${li(r.hits)}</ul>`:'');
+    h+=r.routes.map(x=>rowHtml(x.open?'bad':'good',x.name,x.open?'Nothing you chose covers this.':'Covered by: '+x.by.join(' · '),x.open?'Open':'Covered')).join('');
+    h+=rowHtml(r.checked?'good':'ok','Has anything already got in?',r.checked?'You searched your emails and logs.':'Nobody has looked.',r.checked?'Checked':'Unknown');
+    h+=r.notes.map(t=>`<p class="extra">${esc(t)}</p>`).join('');
+  }else if(n===2){
+    h+=verdictHtml(r.head.tone,r.head.title);
+    h+=r.tiles.map(t=>rowHtml(t.tone,t.name,t.text,t.value)).join('');
+    h+=`<div class="card"><b>${esc(r.bridge)}</b></div>`;
+  }else{
+    h+=`<p class="watch">${r.events.length} of ${r.total} so far. Watch the big screen.</p>`;
+    h+=r.events.map(eventHtml).join('');
+  }
+  if(me.choices)h+=`<h3>Your choices</h3>${me.choices.length?me.choices.map(choiceHtml).join(''):'<div class="choice">No actions chosen.</div>'}`;
+  if(me.missed&&me.missed.length)h+=`<h3>Also worth discussing</h3><ul class="missed">${li(me.missed)}</ul>`;
+  if(n!==3)h+='<p class="watch">Talk it through with the room. The next stage appears here.</p>';
+  return h;
+}
+function debriefHtml(){
+  const d=me.debrief;
+  if(!d)return '<p class="watch">Adding up your results…</p>';
+  return `<div class="kicker">Debrief</div><h2>Six months on</h2>${tallyHtml(d.tally)}
+    <div class="card"><b>Three things to take back</b><ol class="takeaways">${li(d.takeaways)}</ol></div>
+    <h3>What happened to you</h3>${d.events.map(eventHtml).join('')}
+    ${d.stages.map(s=>`<h3>Stage ${s.n}: ${esc(s.title)}</h3>${s.choices.length?s.choices.map(choiceHtml).join(''):'<div class="choice">No actions chosen.</div>'}`).join('')}
+    <p class="watch">Thanks for taking part.</p>`;
+}
+
+function render(){
+  paintHeader();
+  $('join-screen').classList.toggle('hidden',!!playerId);
+  $('pause-banner').classList.toggle('hidden',!(playerId&&gs&&gs.paused));
+  const deciding=!!(playerId&&gs&&gs.phase==='selecting'&&me&&me.picks&&gs.stage);
+  $('lock-bar').classList.toggle('hidden',!deciding);
+  if(!playerId){$('wrap').innerHTML='';drawn='';return}
+  let html;
+  if(!gs||!me||gs.phase==='lobby')html=waitingHtml();
+  else if(gs.phase==='selecting')html=deciding?decideHtml():'<p class="watch">Getting your stage…</p>';
+  else if(gs.phase==='reveal')html=revealHtml();
+  else html=debriefHtml();
+  if(html!==drawn){
+    // Keep the place while choosing; go to the top on a new screen, or to the newest consequence
+    const step=gs?gs.phase+gs.round+(gs.phase==='reveal'?':'+gs.shown:''):'';
+    const keep=$('main').scrollTop;
+    const samePage=gs&&drawnStep.split(':')[0]===step.split(':')[0];
+    $('wrap').innerHTML=html;
+    drawn=html;
+    if(!samePage)$('main').scrollTop=0;
+    else{
+      $('main').scrollTop=keep;
+      if(step!==drawnStep&&gs.phase==='reveal'&&gs.round===3){
+        const all=document.querySelectorAll('.event');
+        if(all.length)all[all.length-1].scrollIntoView({block:'nearest',behavior:'smooth'});
+      }
+    }
+    drawnStep=step;
+  }
+  paintLockBar();
+}
+function paintHeader(){
+  const joined=!!playerId&&!!gs;
+  const label=!joined?'':gs.phase==='lobby'?'Lobby':gs.phase==='gameover'?'Debrief':'Stage '+gs.round;
+  $('badge').textContent=label;
+  $('badge').classList.toggle('hidden',!label);
+  paintTimer();
+}
+function paintTimer(){
+  const el=$('timer');
+  const show=!!(playerId&&gs&&gs.phase==='selecting'&&left!=null);
+  el.classList.toggle('hidden',!show);
+  if(!show)return;
+  el.textContent=left<=0?'Time’s up':formatTime(left);
+  el.className='timer'+(left<=0?' up':left<=10?' danger':left<=30?' warning':'');
+}
+function paintLockBar(){
+  if(!gs||!me||!me.picks||gs.phase!=='selecting'||!gs.stage)return;
+  const n=gs.stage.pick,have=me.picks.length,btn=$('lb-btn');
+  btn.classList.toggle('done',!!me.locked);
+  $('lb-change').classList.toggle('hidden',!me.locked||!!gs.paused);
+  if(me.locked){btn.disabled=true;btn.textContent='✓ Locked in'}
+  else if(have<n){btn.disabled=true;btn.textContent=`Choose ${n-have} more`}
+  else{btn.disabled=!!gs.paused;btn.textContent='Lock in'}
+  const ready=gs.ready?`${gs.ready.done} of ${gs.ready.total} team${gs.ready.total===1?'':'s'} locked in`:'';
+  $('lb-note').textContent=gs.paused?'Paused by the facilitator':me.locked?ready:left===0?'Time’s up: lock in now':`${have} of ${n} chosen`;
+  $('main').style.paddingBottom=($('lock-bar').offsetHeight+16)+'px';
+}
+
+/* ---------- start up ---------- */
+(function restore(){
+  const saved=loadRejoin();
+  if(saved&&!(urlCode&&saved.code!==urlCode)){
+    playerCode=saved.code||'';playerName=saved.name||'';rejoinToken=saved.token||'';
+  }else if(saved){
+    clearRejoin(); // a QR code for a different session: forget the old one
+  }
+  // Sent here from the game page after typing a name there: carry the name over
+  let passed='';
+  try{passed=sessionStorage.getItem('dz-name')||'';sessionStorage.removeItem('dz-name')}catch(e){}
+  if(!playerName&&passed&&urlCode){playerCode=urlCode;playerName=passed}
+  $('code-input').value=urlCode||playerCode;
+  $('name-input').value=playerName||passed;
+  if(urlCode&&!playerName)setTimeout(()=>$('name-input').focus(),50);
+})();
+if(socket.connected)onConnect();
+render();
+</script>
+</body>
+</html>

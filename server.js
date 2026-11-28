@@ -7,6 +7,8 @@ const QRCode = require('qrcode');
 const logger = require('./logger');
 const backup = require('./backup');
 const insights = require('./insights');
+const makeExerciseRoom = require('./exercise/room');
+const renderExerciseGuide = require('./exercise/guide');
 const { ATTACKS, DEFENCES, EFFECTIVENESS, PRIORITY_MAP,
   ATTACK_COST, START_BUDGET, MAX_ROUNDS, SPIN_DURATION, DEFAULT_TIMER, RULES_VERSION } = require('./public/shared');
 
@@ -33,6 +35,8 @@ const PRIORITY_TIMER = Number(process.env.PRIORITY_TIMER) || 120; // seconds to 
 const AUTO_END_MS = Number(process.env.AUTO_END_MS) || 5000; // countdown once everyone still playing has locked in
 const AWAY_GRACE_MS = Number(process.env.AWAY_GRACE_MS) || 30 * 1000; // a dropped phone is waited for this long
 const IDLE_RESET_MS = 60 * 60 * 1000; // 1 hour
+const EXERCISE_ID = process.env.EXERCISE_LOBBY === 'off' ? null : 'EX'; // the tabletop exercise's own lobby
+const EXERCISE_TIMER = Number(process.env.EXERCISE_TIMER) || 240; // seconds per exercise stage (a guide: the host reveals)
 
 /* ---------- helpers ---------- */
 function sanitise(name) {
@@ -69,6 +73,7 @@ class Room {
   constructor(id) {
     this.id = id;
     this.name = 'Lobby ' + id;
+    this.mode = 'game';
     this.channel = 'lobby:' + id;
     this.players = {};
     this.host = null; // { socketId, token, connected, graceTimer }
@@ -185,6 +190,16 @@ class Room {
   }
 
   /* --- players --- */
+  // New players can join up to the moment Round 1's reel starts; they still play all three rounds.
+  joinOpen() {
+    const g = this.game;
+    return g.phase === 'lobby' || g.phase === 'priority' || (g.phase === 'selecting' && g.round === 1);
+  }
+
+  lateMessage() { return 'The first attack has already happened. You can join the next game.'; }
+
+  setupJoiner(p) { p.maxSelect = this.game.round === 3 ? 1 : 2; }
+
   flushPlayers(reason = 'ended') {
     Object.keys(this.players).forEach(key => {
       io.to(key).emit('flushed', { reason });
@@ -712,6 +727,9 @@ class Room {
 }
 
 LOBBY_IDS.forEach(id => rooms.set(id, new Room(id)));
+// The exercise lobby shares the game lobbies' hosting and joining, with its own stages (exercise/room.js)
+const ExerciseRoom = makeExerciseRoom({ Room, io, logger, timerSecs: EXERCISE_TIMER });
+if (EXERCISE_ID) rooms.set(EXERCISE_ID, new ExerciseRoom(EXERCISE_ID));
 
 // Idle housekeeping: a lobby untouched for an hour is wiped and freed.
 setInterval(() => {
@@ -735,6 +753,12 @@ app.get('/api/lobbies', (req, res) => {
 });
 
 app.get('/health', (req, res) => res.json({ ok: true }));
+
+// The exercise's full script for facilitators. It holds the answers, so players aren't linked to it.
+app.get('/exercise-guide', (req, res) => {
+  res.set({ 'Cache-Control': 'no-cache', 'X-Robots-Tag': 'noindex' });
+  res.type('html').send(renderExerciseGuide({ timerSecs: EXERCISE_TIMER }));
+});
 
 /* ---------- hidden insights page (needs ADMIN_KEY; off if it isn't set) ---------- */
 const ADMIN_KEY = process.env.ADMIN_KEY || '';
@@ -778,7 +802,9 @@ app.get('/qr/:file', (req, res) => {
   const code = String(req.params.file || '').replace(/\.png$/i, '');
   if (!/^\d{3}$/.test(code)) return res.status(400).end();
   const proto = req.get('x-forwarded-proto') || req.protocol;
-  const data = `${proto}://${req.get('host')}/play.html?code=${code}`;
+  const room = roomByCode(code);
+  const page = room && room.mode === 'exercise' ? 'team.html' : 'play.html';
+  const data = `${proto}://${req.get('host')}/${page}?code=${code}`;
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
   res.set('Pragma', 'no-cache');
   res.type('png');
@@ -856,12 +882,26 @@ io.on('connection', (socket) => {
     room.broadcast();
   }
 
-  socket.on('join', (code, name, token) => {
+  // A phone joins a game with 'join' and the exercise with 'ex-join'. A code for the
+  // other kind of lobby sends the phone to the right page instead.
+  socket.on('join', (code, name, token) => joinLobby('game', code, name, token));
+  socket.on('ex-join', (code, name, token) => joinLobby('exercise', code, name, token));
+  socket.on('code-info', (code, ack) => {
+    const room = roomByCode(code);
+    if (typeof ack === 'function') ack({ exercise: !!(room && room.host && room.mode === 'exercise') });
+  });
+
+  function joinLobby(kind, code, name, token) {
     const room = roomByCode(code);
     if (!room || !room.host) {
       // A lobby with no host is free, so any code it once had is dead.
       logger.event('join-bad-code', null, null);
       socket.emit('joined', { id: socket.id, error: 'Invalid session code' });
+      return;
+    }
+    if (room.mode !== kind) {
+      const page = room.mode === 'exercise' ? '/team.html' : '/play.html';
+      socket.emit('joined', { id: socket.id, redirect: `${page}?code=${room.game.sessionCode}` });
       return;
     }
     if (socket.data.roomId && socket.data.roomId !== room.id) {
@@ -889,23 +929,21 @@ io.on('connection', (socket) => {
       reclaim(room, existing);
       return;
     }
-    // New players can join up to the moment Round 1's reel starts; they still play all three rounds.
-    // (Existing players can reconnect at any time, above.)
-    const joinOpen = game.phase === 'lobby' || game.phase === 'priority' || (game.phase === 'selecting' && game.round === 1);
-    if (!joinOpen) {
+    // New players can only join early on. (Existing players can reconnect at any time, above.)
+    if (!room.joinOpen()) {
       logger.event('join-refused-late', room.id, { phase: game.phase });
-      socket.emit('joined', { id: socket.id, error: 'The first attack has already happened. You can join the next game.' });
+      socket.emit('joined', { id: socket.id, error: room.lateMessage() });
       return;
     }
     const rejoinToken = newToken();
     const player = { id: socket.id, name: cleanName, connected: true, disconnectedAt: null, rejoinToken };
     room.resetPlayer(player);
-    player.maxSelect = game.round === 3 ? 1 : 2;
+    room.setupJoiner(player);
     room.players[socket.id] = player;
     socket.emit('joined', { id: socket.id, rejoinToken, name: cleanName });
     room.broadcast();
     console.log(`[${room.id}] ${cleanName} joined`);
-  });
+  }
 
   socket.on('start-game', () => {
     const room = hostRoom();
@@ -1003,9 +1041,17 @@ io.on('connection', (socket) => {
 
   // A player can change their picks until they lock in (or the round ends)
   const canPick = (room, p) => !!(p && !p.eliminated && !p.locked && room.game.phase === 'selecting' && !room.game.paused);
+  // Game moves are ignored in the exercise lobby, and exercise moves in the game lobbies
+  const roomIn = mode => { const r = roomOf(); return r && r.mode === mode ? r : null; };
+
+  socket.on('ex-select', cardId => { const r = roomIn('exercise'); if (r) r.choose(socket.id, cardId, true); });
+  socket.on('ex-deselect', cardId => { const r = roomIn('exercise'); if (r) r.choose(socket.id, cardId, false); });
+  socket.on('ex-lock', () => { const r = roomIn('exercise'); if (r) r.setLocked(socket.id, true); });
+  socket.on('ex-unlock', () => { const r = roomIn('exercise'); if (r) r.setLocked(socket.id, false); });
+  socket.on('ex-summary', () => { const r = hostRoom(); if (r && r.mode === 'exercise') r.showSummary(); });
 
   socket.on('select-defence', (defenceId) => {
-    const room = roomOf();
+    const room = roomIn('game');
     const p = room && room.players[socket.id];
     if (!canPick(room, p)) return;
     if (!DEFENCES.some(d => d.id === defenceId)) return;
@@ -1018,7 +1064,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('lock-in', () => {
-    const room = roomOf();
+    const room = roomIn('game');
     const p = room && room.players[socket.id];
     if (!canPick(room, p) || p.selected.length !== p.maxSelect) return;
     if (p.fullAtMs == null) p.fullAtMs = room.roundElapsedMs();
@@ -1027,7 +1073,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('set-priority', (priority) => {
-    const room = roomOf();
+    const room = roomIn('game');
     const p = room && room.players[socket.id];
     if (!p || p.eliminated || (room.game.phase !== 'priority' && room.game.phase !== 'selecting')) return;
     if (!Array.isArray(priority) || priority.length !== 3) return;
@@ -1044,7 +1090,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('deselect-defence', (defenceId) => {
-    const room = roomOf();
+    const room = roomIn('game');
     const p = room && room.players[socket.id];
     if (!canPick(room, p)) return;
     const idx = p.selected.indexOf(defenceId);
@@ -1108,11 +1154,11 @@ process.on('SIGINT', () => shutdown('SIGINT'));
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, '0.0.0.0', () => {
-  logger.event('server-start', null, { lobbies: LOBBY_IDS });
+  logger.event('server-start', null, { lobbies: [...rooms.keys()] });
   if (!ADMIN_KEY) console.log('Insights page: off (set ADMIN_KEY to enable /insights)');
   sampleHealth();
   backup.start();
-  console.log(`Day Zero Live running on http://localhost:${PORT} — lobbies: ${LOBBY_IDS.join(', ')}`);
+  console.log(`Day Zero Live running on http://localhost:${PORT} — lobbies: ${[...rooms.keys()].join(', ')}`);
   const os = require('os');
   const ifaces = os.networkInterfaces();
   for (const name of Object.keys(ifaces)) {

@@ -217,6 +217,7 @@ function render() {
     ['Sessions started', ev['session-started']], ['Host claimed a lobby', ev['host-claimed']], ['Host went away', ev['host-away']],
     ['Host came back', ev['host-back']], ['Lobbies released', ev['lobby-released']], ['Lobbies taken over', ev['lobby-taken-over']],
     ['Wrong join codes', ev['join-bad-code']], ['Late joins turned away', ev['join-refused-late']], ['Server starts', ev['server-start']],
+    ['Exercises started', ev['exercise-started']], ['Exercises completed', ev['exercise-completed']], ['Exercises ended early', ev['exercise-abandoned']],
   ];
   $('events').innerHTML = evRows.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${b || 0}</dd>`).join('');
 

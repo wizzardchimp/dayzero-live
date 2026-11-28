@@ -21,6 +21,15 @@ The home page shows **Lobby A** and **Lobby B**, each with a live status: 🟢 F
 - There is no facilitator PIN: whoever opens a free lobby's dashboard becomes its host. Player phones still cannot start, pause, reset or flush a game. Don't share the dashboard link with players. On phones, the home page puts joining first and checks before opening a dashboard.
 - `LOBBIES=A,B,C` adds more lobbies; `HOST_GRACE_MS` changes the 5-minute window.
 
+### Exercise mode
+
+The purple **Exercise** lobby runs a three-stage tabletop exercise, **The Job Application**, for discussion rather than scores: a partner is phished, then you are, then your data has gone. Teams use their own phone page (one phone per table works well).
+
+- The full script, with every answer and rule, is at **`/exercise-guide`** (don't show it on the big screen during a session).
+- Hosting, taking over, join codes and removing a team work as in the game lobbies. Teams can join until the stage 1 results.
+- The stage timer (4 minutes; −30s, +30s and pause on screen) is only a guide: nothing locks until you press **Reveal results**. Teams can change their choices until then.
+- The content lives in `exercise/scenario.js`. `EXERCISE_TIMER` sets the timer in seconds; `EXERCISE_LOBBY=off` hides the exercise lobby.
+
 ---
 
 ## 1. Setup

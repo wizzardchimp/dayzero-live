@@ -445,6 +445,8 @@ function onPlayConnect(){
   }else{
     hideNet();
     connMsg.textContent='Connected.';
+    // A code for the exercise belongs on the team page, before a name is typed
+    if(urlCode)socket.emit('code-info',urlCode,r=>{if(r&&r.exercise&&!playerId&&!playerName)location.replace('/team.html?code='+encodeURIComponent(urlCode))});
   }
 }
 socket.on('connect',onPlayConnect);
@@ -486,6 +488,12 @@ nameSubBtn.addEventListener('click',joinGame);
 [nameInput,codeInput].forEach(el=>el.addEventListener('keydown',e=>{if(e.key==='Enter')joinGame()}));
 
 socket.on('joined',data=>{
+  if(data.redirect){ // the code is for the exercise: carry the name over to the team page
+    try{sessionStorage.setItem('dz-name',playerName)}catch(e){}
+    clearRejoin();
+    location.replace(data.redirect);
+    return;
+  }
   if(data.error){
     const badCode=data.error==='Invalid session code',name=nameInput.value||playerName;
     // A silent rejoin from last time isn't something the player did wrong
@@ -891,6 +899,8 @@ document.addEventListener('keydown',e=>{
     clearRejoin();
   }
   if(urlCode&&codeInput.value!==urlCode)codeInput.value=urlCode;
+  // Sent here from the exercise page after typing a name there: keep the name
+  try{const passed=sessionStorage.getItem('dz-name');sessionStorage.removeItem('dz-name');if(passed&&!nameInput.value)nameInput.value=passed}catch(e){}
   if(urlCode&&!nameInput.value)setTimeout(()=>nameInput.focus(),50);
 })();
 if(socket.connected)onPlayConnect();

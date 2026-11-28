@@ -462,6 +462,7 @@ kbd{font-family:inherit;font-size:12px;border:1px solid var(--border);border-rad
 <script>
 const ROOM=(new URLSearchParams(location.search).get('room')||'').toUpperCase();
 if(!ROOM){location.replace('/');}
+if(ROOM==='EX'){location.replace('/exercise.html');}
 const HOST_KEY='dz-host-'+ROOM,MUTE_KEY='dz-muted';
 const socket=io({query:{room:ROOM}});
 document.title='Day Zero Live — Lobby '+ROOM;

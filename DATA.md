@@ -28,6 +28,11 @@ unavailable the game simply carries on.
   or resumed, bad join codes, late joins refused, server start and stop.
 - **Server health:** uptime, memory, connected sockets and active lobbies every 5
   minutes (kept for 30 days).
+- **Exercise mode:** kept in the event log, not as a game session. When an
+  exercise reaches the debrief or ends early, one event records the number of
+  teams, the stage reached, the length, each numbered team's choices and its
+  stage 1 result (plus its final tally if completed). The insights page counts
+  exercises started, completed and ended early.
 
 Player names are not stored anywhere. Per-player and per-round detail is deleted
 after `DATA_RETENTION_DAYS` (default 365); the session totals are kept.
